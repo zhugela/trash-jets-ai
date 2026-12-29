@@ -6,11 +6,13 @@ import asyncio
 import random
 import string
 import time
+import os
+import socket
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -140,6 +142,19 @@ class RoomManager:
 
 manager = RoomManager()
 
+@app.get("/api/server-info")
+async def server_info(request: Request) -> dict[str, Any]:
+    ips = set()
+    try:
+        for item in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            ip = item[4][0]
+            if not ip.startswith("127.") and not ip.startswith("169.254."): ips.add(ip)
+    except OSError:
+        pass
+    port = request.url.port or int(os.getenv("PORT", "8000"))
+    lan_ips = sorted(ips)
+    return {"lan_ips": lan_ips, "port": port, "urls": [f"http://{ip}:{port}" for ip in lan_ips]}
+
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -204,7 +219,7 @@ async def room_ws(websocket: WebSocket, room_code: str, name: str = "倒霉机�
                 )
             elif msg_type == "start":
                 enable_ai = data.get("enable_ai_teammate")
-                room.start_match(enable_ai_teammate=bool(enable_ai) if enable_ai is not None else None)
+                room.start_match(enable_ai_teammate=bool(enable_ai) if enable_ai is not None else None, difficulty=data.get("difficulty"))
                 await manager.broadcast(room.room_code)
             elif msg_type == "chat":
                 await manager.handle_chat(room, player.id, str(data.get("text", "")))

@@ -17,6 +17,7 @@ from app.models import (
     CrisisState,
     DroppedItem,
     DirectorEventState,
+    Difficulty,
     EventLogItem,
     PlaneStats,
     PlayerState,
@@ -92,6 +93,7 @@ class GameRoom:
     active_event: DirectorEventState | None = None
     next_event_at: float = 0.0
     _event_index: int = 0
+    difficulty: Difficulty = "normal"
     started_at: float = 0.0
     elapsed_sec: float = 0.0
     next_crisis_at: float = 0.0
@@ -133,16 +135,18 @@ class GameRoom:
         if len(self.event_log) > 80:
             self.event_log = self.event_log[-80:]
 
-    def start_match(self, enable_ai_teammate: bool | None = None) -> None:
+    def start_match(self, enable_ai_teammate: bool | None = None, difficulty: str | None = None) -> None:
         if enable_ai_teammate is not None:
             self.enable_ai_teammate = enable_ai_teammate
+        if difficulty in ("chill", "normal", "chaos"):
+            self.difficulty = difficulty
         self.phase = "playing"
         self.stats = PlaneStats()
         self.crises.clear()
         self.event_log.clear()
         self.dropped_items.clear()
         self.active_event = None
-        self.next_event_at = random.uniform(30.0, 40.0)
+        self.next_event_at = random.uniform(30.0, 40.0) * {"chill": 1.25, "normal": 1.0, "chaos": 0.7}[self.difficulty]
         self._event_index = 0
         self.blackbox_report = None
         self.end_reason = ""
@@ -279,7 +283,7 @@ class GameRoom:
             self.active_event.remaining_sec -= dt
             if self.active_event.remaining_sec <= 0:
                 self.active_event = None
-                self.next_event_at = self.elapsed_sec + random.uniform(30.0, 40.0)
+                self.next_event_at = self.elapsed_sec + random.uniform(30.0, 40.0) * {"chill": 1.25, "normal": 1.0, "chaos": 0.7}[self.difficulty]
         if not self.active_event and self.elapsed_sec >= self.next_event_at:
             defs = [("captain_toilet", "机长去上厕所了", "驾驶舱没人扶高度要掉！", 12.0), ("luggage_burst", "行李架炸了", "客舱过道临时减速！", 12.0), ("mystery_inspector", "民航暗访抽查", "修危机可获得额外奖励！", 15.0)]
             eid, title, desc, duration = defs[self._event_index % 3]; self._event_index += 1
@@ -303,7 +307,7 @@ class GameRoom:
                 self.spawn_crisis()
             interval = random.uniform(7.5, 11.5) if self.elapsed_sec > self.flight_duration_sec - 35 else random.uniform(11.0, 15.5)
             scale = max(0.45, 1.0 - 0.08 * (humans - 1))
-            self.next_crisis_at = self.elapsed_sec + interval * scale
+            self.next_crisis_at = self.elapsed_sec + interval * scale * {"chill": 1.25, "normal": 1.0, "chaos": 0.72}[self.difficulty]
 
         # 2. 更新 AI 猪队友寻路与维修行为
         self._tick_ai_teammate(dt, now)
@@ -356,11 +360,11 @@ class GameRoom:
                 self.push_chat("机舱警报", "system", "🔥 引擎持续起火，客舱连锁危机爆发！")
                 self.log_event("chain_crisis", "系统", "引擎危机引发客舱连锁危机")
             if crisis.chain_triggered: turbulence += .20
-        self.stats.turbulence = max(0.0, min(1.0, turbulence))
+        self.stats.turbulence = max(0.0, min(1.0, turbulence * {"chill": .75, "normal": 1.0, "chaos": 1.25}[self.difficulty]))
 
         # 5. 活跃危机持续扣血
         for station, crisis in list(self.crises.items()):
-            dmg = crisis.severity * dt
+            dmg = crisis.severity * dt * (1.2 if self.difficulty == "chaos" else 1.0)
             if station in ("engine_top", "engine_bottom"):
                 self.stats.hull = max(0.0, self.stats.hull - dmg)
             elif station == "cockpit":
@@ -525,6 +529,7 @@ class GameRoom:
             "crises": [c.to_dict() for c in self.crises.values()],
             "dropped_items": [d.to_dict() for d in self.dropped_items],
             "active_event": self.active_event.to_dict() if self.active_event else None,
+            "difficulty": self.difficulty,
             "chat": [m.to_dict() for m in self.chat[-16:]],
             "survived": self.survived,
             "end_reason": self.end_reason,

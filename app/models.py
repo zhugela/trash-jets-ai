@@ -6,6 +6,7 @@ from typing import Any, Literal
 StationId = Literal["cockpit", "engine_top", "engine_bottom", "cabin"]
 ItemType = Literal["extinguisher", "duct_tape", "snack_box"]
 RoleId = Literal["captain", "mechanic", "attendant", "intern"]
+Difficulty = Literal["chill", "normal", "chaos"]
 DirectorEventId = Literal["captain_toilet", "luggage_burst", "mystery_inspector"]
 
 @dataclass
