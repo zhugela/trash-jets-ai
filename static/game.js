@@ -8,7 +8,7 @@
   let lastChatHash = "";
   let reportShownForMatch = false;
 
-  const keys = { w: false, a: false, s: false, d: false, interact: false };
+  const keys = { w: false, a: false, s: false, d: false, interact: false, drop: false };
   const clouds = Array.from({ length: 12 }, () => ({
     x: Math.random() * 800,
     y: Math.random() * 440,
@@ -84,7 +84,7 @@
 
   $("startBtn").addEventListener("click", startMatch);
   $("restartBtn").addEventListener("click", startMatch);
-  $("closeReportBtn").addEventListener("click", () => ($("reportModal").style.display = "none"));
+  $("closeReportBtn").addEventListener("click", () => ($("reportModal").style.display = "none"));`n  $("exportReportBtn").addEventListener("click", exportReportPng);
 
   // 聊天与嘴炮输入
   function sendChat(text) {
@@ -118,7 +118,7 @@
     else if (k === "s" || k === "arrowdown") keys.s = down;
     else if (k === "a" || k === "arrowleft") keys.a = down;
     else if (k === "d" || k === "arrowright") keys.d = down;
-    else if (k === " " || k === "e") {
+    else if (k === "q" || k === "shift") {`n      keys.drop = down;`n      e.preventDefault();`n    } else if (k === " " || k === "e") {
       keys.interact = down;
       e.preventDefault();
     } else return;
@@ -132,7 +132,7 @@
     if (!ws || ws.readyState !== 1 || !latestState || latestState.phase !== "playing") return;
     const vx = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
     const vy = (keys.s ? 1 : 0) - (keys.w ? 1 : 0);
-    ws.send(JSON.stringify({ type: "input", vx, vy, interacting: keys.interact }));
+    ws.send(JSON.stringify({ type: "input", vx, vy, interacting: keys.interact, drop: keys.drop }));
   }
   setInterval(pushInput, 80);
 
@@ -215,6 +215,17 @@
       .join("");
   }
 
+  function exportReportPng() {
+    const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d");
+    const lines = ["民航总局 · 黑匣子甩锅报告", $("reportTitle").textContent, $("reportSummary").textContent, "", "搞笑称号榜"];
+    const awards = Array.from(document.querySelectorAll("#reportAwards .award-card")).map((e) => e.innerText);
+    const highlights = Array.from(document.querySelectorAll("#reportHighlights li")).map((e) => "• " + e.innerText);
+    const all = lines.concat(awards, ["", "奇葩乘客 / 高光时刻"], highlights, ["", "糊弄航空 TrashJets AI · 6~8 人开黑战报"]);
+    canvas.width = 720; canvas.height = Math.max(500, 90 + all.length * 34); ctx.fillStyle = "#101827"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#f8d477"; ctx.font = "bold 28px sans-serif"; ctx.fillText(all[0], 36, 52); ctx.font = "18px sans-serif"; ctx.fillStyle = "#e5e7eb";
+    all.slice(1).forEach((line, i) => { const y = 94 + i * 34; ctx.fillText(String(line).slice(0, 80), 36, y); });
+    const a = document.createElement("a"); a.download = `trashjets-blackbox-${$("roomCodeDisplay").textContent || "report"}.png`; a.href = canvas.toDataURL("image/png"); a.click();
+  }
   function escapeHtml(str) {
     return String(str).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
   }
@@ -389,6 +400,7 @@
   }
   requestAnimationFrame(draw);
 })();
+
 
 
 
