@@ -19,6 +19,9 @@
     speed: 45 + Math.random() * 75,
   }));
 
+  fetch("/api/server-info").then(r=>r.ok?r.json():{}).then(d=>{const u=d.lan_url||d.url;if(u&&!/localhost|127\\.0\\.0\\.1/.test(u)){lanOrigin=u.replace(/\\/$/,""); $("lanHint").textContent=lanOrigin; $("copyLanBtn").style.display="inline-block";}}).catch(()=>{});
+  $("copyLanBtn").addEventListener("click",async()=>{const u=`${lanOrigin}/?room=${encodeURIComponent(roomCode)}`;try{await navigator.clipboard.writeText(u);$("lanHint").textContent="已复制";}catch(_){prompt("局域网链接",u);}});
+  document.querySelectorAll("[data-difficulty]").forEach(b=>b.addEventListener("click",()=>{selectedDifficulty=b.dataset.difficulty;document.querySelectorAll("[data-difficulty]").forEach(x=>x.classList.toggle("active",x===b));}));
   // 预填 URL 上的 room 参数，支持复制链接直接进同一个房间
   const params = new URLSearchParams(window.location.search);
   if (params.get("room")) {
@@ -415,6 +418,8 @@
   }
   requestAnimationFrame(draw);
 })();
+
+
 
 
 
