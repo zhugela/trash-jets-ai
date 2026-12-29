@@ -167,6 +167,8 @@ class GameRoom:
             p.bump_cooldown_until = 0.0
             if not p.is_ai:
                 p.x, p.y = SPAWN_POINTS[idx % len(SPAWN_POINTS)]
+            elif p.id == AI_TEAMMATE_ID:
+                p.x, p.y = 500.0, 220.0
 
         if self.enable_ai_teammate:
             if AI_TEAMMATE_ID not in self.players:
