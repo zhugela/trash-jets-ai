@@ -142,7 +142,6 @@ class RoomManager:
 
 manager = RoomManager()
 
-@app.get("/api/server-info")
 async def server_info(request: Request) -> dict[str, Any]:
     ips = set()
     try:
@@ -167,6 +166,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="糊弄航空 TrashJets AI", lifespan=lifespan)
+app.get("/api/server-info")(server_info)
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
