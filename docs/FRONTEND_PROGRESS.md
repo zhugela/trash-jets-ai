@@ -43,12 +43,19 @@
   - [ ] `frontend/review`（`192c846c-3995-4342-9178-e4e627a9a06b`）只读复审
   - [ ] `frontend/verify`（`4b4733eb-5ea3-4b80-9cf7-04e64e5743cc`）独立验收
 
-### M3：局域网一键开黑 + 3 档难度选择 + 3D 云海与雷暴闪电氛围（进行中）
+### M3：局域网一键开黑 + 3 档难度选择 + 3D 云海与雷暴闪电氛围（复审与验收中 · `a1de30e`）
 - **派活对象**：`frontend/dev`（GPT-6.3-Astra `low`，`orca_session_id:c4f04342-fc9c-4b03-8441-17875e44b497`）
-- **派活理由**：高频接力不停机，M2.5 进入复审验收的同时无缝开启 M3；全部改动收敛在 `static/` 零构建目录内。
+- **当前进度**：
+  - [x] `frontend/dev` 已提交 `a1de30e`
+  - [ ] `frontend/review`（`192c846c-3995-4342-9178-e4e627a9a06b`）只读复审
+  - [ ] `frontend/verify`（`4b4733eb-5ea3-4b80-9cf7-04e64e5743cc`）独立验收
+
+### M3.5：3D 头顶聊天气泡 + 一键复制群聊开黑文案 + 机舱视觉终极抛光（进行中 · PR 前收官）
+- **派活对象**：`frontend/dev`（GPT-6.3-Astra `low`，`orca_session_id:c4f04342-fc9c-4b03-8441-17875e44b497`）
+- **派活理由**：高频接力不停机，M3 进入复审验收的同时无缝开启 M3.5 终极抛光，完成后准备提 GitHub PR；全部改动收敛在 `static/` 零构建目录内。
 - **交付清单**：
-  - [ ] 局域网一键开黑：调用可选 `GET /api/server-info` 展示并一键复制局域网直连链接（404 静默回退 `location.origin`）
-  - [ ] 大厅 3 档难度选择：「佛系摸鱼 / 正常红眼 / 地狱混沌」，`start` 时传 `difficulty`
-  - [ ] 3D 天空与云海氛围：机舱外高速后掠低模云朵对象池 + 高颠簸雷暴闪电闪烁
-  - [ ] 纯 UTF-8 无 BOM、`node --check` 全部 JS 通过 → `frontend/review` 与 `frontend/verify` 验收 → 负责人拍板（绝不直接合入 `master`）
+  - [ ] 3D 头顶聊天/表情气泡（玩家发言或阿呆吐槽时弹出、3 秒淡出，复用 Sprite 按需重绘）
+  - [ ] 大厅新增「一键复制群聊开黑文案」（含房间号 + 局域网链接）
+  - [ ] 3D 机舱座椅/窗户/警报灯视觉层次终极抛光
+  - [ ] 纯 UTF-8 无 BOM、`node --check` 全部 JS 通过 → `frontend/review` 与 `frontend/verify` 终审 → 负责人拍板提 PR（绝不直接合入 `master`）
 
