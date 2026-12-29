@@ -67,14 +67,14 @@
 
       <!-- 2D 机舱画布 -->
       <div class="canvas-wrap">
-        <canvas id="cabinCanvas" width="800" height="440"></canvas>
+        <div id="eventBanner" class="event-banner" hidden></div><canvas id="cabinCanvas" width="800" height="440"></canvas><div id="touchControls" class="touch-controls"><div class="dpad"><button data-key="w">▲</button><button data-key="a">◀</button><button data-key="s">▼</button><button data-key="d">▶</button></div><div><button data-action="interact">🔧 修/互动</button><button data-action="drop">📦 丢道具</button></div></div>
 
         <!-- 大厅等待起飞遮罩 -->
         <div id="lobbyOverlay" class="overlay">
           <div class="overlay-card">
             <h3>机舱就位！随时起飞</h3>
             <p id="lobbyPlayersText">1~8 人实时联机（支持 6~8 名同学同房开黑，单人自动配 AI 猪队友「阿呆」）</p><p class="dim">WASD/方向键移动 · 空格/E 修复 · Q/Shift 抛接道具</p>
-            <label class="checkbox-row">
+            <div id="playerRoster" class="player-roster"></div><div id="rolePicker" class="role-picker"><button data-role="captain">👨‍✈️ 糊弄机长</button><button data-role="mechanic">🔧 胶带技师</button><button data-role="attendant">📣 嘴炮空乘</button><button data-role="intern">🎒 实习背锅侠</button></div><label class="checkbox-row">
               <input type="checkbox" id="aiToggle" checked />
               带上 AI 猪队友「阿呆(AI空少)」（听得懂人话，会跑去修飞机）
             </label>
@@ -134,6 +134,7 @@
   <script type="module" src="/static/scene3d.js"></script><script type="module" src="/static/sfx.js"></script>
 </body>
 </html>
+
 
 
 
