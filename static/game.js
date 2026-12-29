@@ -1,4 +1,4 @@
-(() => {
+﻿(() => {
   const $ = (id) => document.getElementById(id);
 
   let ws = null;
@@ -136,6 +136,17 @@
   }
   setInterval(pushInput, 80);
 
+  function passengerAvatar(value) {
+    const text = String(value || "");
+    if (/鸡|活鸡|大爷/.test(text)) return "/static/assets/avatars/passenger_chicken_uncle.jpg";
+    if (/直播|网红|主播/.test(text)) return "/static/assets/avatars/passenger_streamer.jpg";
+    if (/榴莲|大姐/.test(text)) return "/static/assets/avatars/passenger_durian_auntie.jpg";
+    return null;
+  }
+  function avatarMarkup(value) {
+    const src = passengerAvatar(value);
+    return src ? `<img class="passenger-avatar" src="${src}" alt="" aria-hidden="true" onerror="this.hidden=true">` : "";
+  }
   function syncHUD(st) {
     $("hullVal").textContent = `${Math.round(st.stats.hull)}%`;
     $("altVal").textContent = `${Math.round(st.stats.altitude)}%`;
@@ -157,7 +168,7 @@
       strip.innerHTML = `<span class="dim">✨ 当前机舱暂时平安，抓紧喘口气（或去驾驶舱稳高度）…</span>`;
     } else {
       strip.innerHTML = st.crises
-        .map((c) => `<span class="crisis-tag">⚠️ ${c.title}（修复 ${Math.round(c.progress)}%）</span>`)
+        .map((c) => `<span class="crisis-tag">${avatarMarkup(c.title)}⚠️ ${escapeHtml(c.title)}（修复 ${Math.round(c.progress)}%）</span>`)
         .join("");
     }
 
@@ -167,7 +178,7 @@
       lastChatHash = hash;
       const list = $("chatList");
       list.innerHTML = st.chat
-        .map((m) => `<div class="msg ${m.role}"><span class="who">${escapeHtml(m.sender)}:</span>${escapeHtml(m.text)}</div>`)
+        .map((m) => `<div class="msg ${m.role}">${avatarMarkup(m.sender + " " + m.text)}<span class="who">${escapeHtml(m.sender)}:</span>${escapeHtml(m.text)}</div>`)
         .join("");
       list.scrollTop = list.scrollHeight;
     }
@@ -193,7 +204,7 @@
     $("reportAwards").innerHTML = (rep.awards || [])
       .map(
         (a) =>
-          `<div class="award-card"><div class="atitle">🏆 ${escapeHtml(a.title)}</div><div class="awinner">${escapeHtml(a.winner)}</div><div class="areason">${escapeHtml(a.reason)}</div></div>`
+          `<div class="award-card">${avatarMarkup(a.winner)}<div class="atitle">🏆 ${escapeHtml(a.title)}</div><div class="awinner">${escapeHtml(a.winner)}</div><div class="areason">${escapeHtml(a.reason)}</div></div>`
       )
       .join("");
     $("reportHighlights").innerHTML = (rep.highlights || [])
@@ -375,3 +386,4 @@
   }
   requestAnimationFrame(draw);
 })();
+

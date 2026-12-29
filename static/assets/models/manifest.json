@@ -1,0 +1,10 @@
+﻿{
+  "version": "1.0",
+  "loader": {"three": "GLTFLoader", "async": true, "cache": "URL-keyed promise cache", "timeoutMs": 8000, "onError": "use fallback geometry without blocking the game"},
+  "models": [
+    {"id":"crew_player","name":"乘务员","path":"/static/assets/models/crew_player.glb","status":"pending_glb","referenceConcept":"/static/assets/concepts/crew_player_3dref.jpg","coordinateSystem":"right-handed Y-up","forward":"+Z","unit":"1 unit = 1 meter","pivot":"bottom-center","scale":[1,1,1],"maxTriangles":10000,"fallback":{"geometry":"capsule + box","primaryColor":"#f5c451"}},
+    {"id":"adai_bot","name":"阿呆","path":"/static/assets/models/adai_bot.glb","status":"pending_glb","referenceConcept":"/static/assets/concepts/adai_bot_3dref.jpg","coordinateSystem":"right-handed Y-up","forward":"+Z","unit":"1 unit = 1 meter","pivot":"bottom-center","scale":[1,1,1],"maxTriangles":10000,"fallback":{"geometry":"box + sphere eyes","primaryColor":"#58c7d9"}},
+    {"id":"cabin_shell","name":"破烂机舱","path":"/static/assets/models/cabin_shell.glb","status":"pending_glb","referenceConcept":"/static/assets/concepts/cabin_concept.jpg","coordinateSystem":"right-handed Y-up","forward":"+Z","unit":"1 unit = 1 meter","pivot":"bottom-center","scale":[1,1,1],"maxTriangles":10000,"fallback":{"geometry":"box panels + cylinders","primaryColor":"#59636b"}},
+    {"id":"smoking_engine","name":"冒烟引擎","path":"/static/assets/models/smoking_engine.glb","status":"pending_glb","referenceConcept":"/static/assets/concepts/cabin_concept.jpg","coordinateSystem":"right-handed Y-up","forward":"+Z","unit":"1 unit = 1 meter","pivot":"bottom-center","scale":[1,1,1],"maxTriangles":10000,"fallback":{"geometry":"cylinder + torus + smoke cones","primaryColor":"#d36b43"}}
+  ]
+}
