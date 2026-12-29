@@ -6,6 +6,7 @@ if (!host) throw new Error("cabin host missing");
 const fallback = document.getElementById("cabinCanvas");
 const scene = new THREE.Scene();
 const cabinRig = new THREE.Group(); scene.add(cabinRig);
+const cloudGeo=new THREE.DodecahedronGeometry(.7,0), cloudMat=new THREE.MeshStandardMaterial({color:0xdbeafe,flatShading:true}); const clouds=Array.from({length:12},(_,i)=>{const m=new THREE.Mesh(cloudGeo,cloudMat);m.position.set((i-6)*2,4+(i%3),-10-i*2);scene.add(m);return m;});
 scene.background = new THREE.Color(0x111827);
 const camera = new THREE.OrthographicCamera(-12, 12, 7, -7, 0.1, 100);
 camera.position.set(12, 12, 12); camera.lookAt(0, 0, 0);
@@ -28,6 +29,8 @@ fetch("/static/assets/models/manifest.json").then(r=>r.json()).then(manifest=>Pr
 function resize(){ const w=host.clientWidth, h=host.clientHeight; renderer.setSize(w,h,false); const a=w/h; camera.left=-10*a; camera.right=10*a; camera.top=6; camera.bottom=-6; camera.updateProjectionMatrix(); }
 addEventListener("resize",resize); resize();
 let turbulence = 0; window.update3DState = (st) => { const n = st?.crises?.length || 0; turbulence = Math.min(1, st?.stats?.turbulence ?? n * .28); };
-function animate(){ requestAnimationFrame(animate); engine.rotation.y += .002; const t=performance.now()/180; cabinRig.rotation.z += ((Math.sin(t*2)*.025*turbulence)-cabinRig.rotation.z)*.12; cabinRig.rotation.x += ((Math.cos(t*1.7)*.018*turbulence)-cabinRig.rotation.x)*.12; cabinRig.position.y=Math.sin(t*2.4)*.08*turbulence; renderer.render(scene,camera); } animate();
+function animate(){ requestAnimationFrame(animate); engine.rotation.y += .002; clouds.forEach(c=>{c.position.z+=.12;if(c.position.z>10)c.position.z=-24;}); const t=performance.now()/180; cabinRig.rotation.z += ((Math.sin(t*2)*.025*turbulence)-cabinRig.rotation.z)*.12; cabinRig.rotation.x += ((Math.cos(t*1.7)*.018*turbulence)-cabinRig.rotation.x)*.12; cabinRig.position.y=Math.sin(t*2.4)*.08*turbulence; renderer.render(scene,camera); } animate();
+
+
 
 

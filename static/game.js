@@ -7,6 +7,8 @@
   let latestState = null;
   let lastChatHash = "";
   let reportShownForMatch = false;
+  let selectedDifficulty = "normal";
+  let lanOrigin = window.location.origin;
   let reconnectAttempts = 0; let reconnectTimer = null; let intentionalClose = false;
 
   const keys = { w: false, a: false, s: false, d: false, interact: false, drop: false };
@@ -82,7 +84,7 @@
     if (!ws || ws.readyState !== 1) return;
     reportShownForMatch = false;
     $("reportModal").style.display = "none";
-    ws.send(JSON.stringify({ type: "start", enable_ai_teammate: $("aiToggle").checked }));
+    ws.send(JSON.stringify({ type: "start", enable_ai_teammate: $("aiToggle").checked, use_ai: $("aiToggle").checked, difficulty: selectedDifficulty }));
   }
 
   $("startBtn").addEventListener("click", startMatch);
@@ -413,6 +415,8 @@
   }
   requestAnimationFrame(draw);
 })();
+
+
 
 
 

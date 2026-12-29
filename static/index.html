@@ -15,7 +15,7 @@
     </div>
     <div class="room-bar" id="roomBar">
       <span id="roomCodeDisplay" class="pill">未进房</span>
-      <button id="copyLinkBtn" class="btn small" style="display:none">复制双人联机链接</button>
+      <button id="copyLinkBtn" class="btn small" style="display:none">复制双人联机链接</button><button id="copyLanBtn" class="btn small" style="display:none">复制局域网直连</button><span id="lanHint" class="tiny"></span>
       <span id="aiModeBadge" class="pill dim">慢脑检测中…</span><span id="networkStatus" class="pill dim"></span><button id="reconnectBtn" class="btn small" style="display:none">立即重连</button><button id="sfxToggle" class="btn small" type="button">🔊 音效</button>
     </div>
   </header>
@@ -74,7 +74,7 @@
           <div class="overlay-card">
             <h3>机舱就位！随时起飞</h3>
             <p id="lobbyPlayersText">1~8 人实时联机（支持 6~8 名同学同房开黑，单人自动配 AI 猪队友「阿呆」）</p><p class="dim">WASD/方向键移动 · 空格/E 修复 · Q/Shift 抛接道具</p>
-            <div id="playerRoster" class="player-roster"></div><div id="rolePicker" class="role-picker"><button data-role="captain">👨‍✈️ 糊弄机长</button><button data-role="mechanic">🔧 胶带技师</button><button data-role="attendant">📣 嘴炮空乘</button><button data-role="intern">🎒 实习背锅侠</button></div><label class="checkbox-row">
+            <div id="playerRoster" class="player-roster"></div><div id="difficultyPicker" class="difficulty-picker"><button data-difficulty="easy">😌 佛系摸鱼</button><button data-difficulty="normal" class="active">✈️ 正常红眼</button><button data-difficulty="hard">🔥 地狱混沌</button></div><div id="rolePicker" class="role-picker"><button data-role="captain">👨‍✈️ 糊弄机长</button><button data-role="mechanic">🔧 胶带技师</button><button data-role="attendant">📣 嘴炮空乘</button><button data-role="intern">🎒 实习背锅侠</button></div><label class="checkbox-row">
               <input type="checkbox" id="aiToggle" checked />
               带上 AI 猪队友「阿呆(AI空少)」（听得懂人话，会跑去修飞机）
             </label>
@@ -134,6 +134,8 @@
   <script type="module" src="/static/scene3d.js"></script><script type="module" src="/static/sfx.js"></script>
 </body>
 </html>
+
+
 
 
 
