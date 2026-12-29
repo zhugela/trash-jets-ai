@@ -11,6 +11,7 @@ from typing import Any
 
 from app.models import (
     STATIONS,
+    ITEMS,
     BlackboxReport,
     ChatMessage,
     CrisisState,
@@ -143,6 +144,7 @@ class GameRoom:
             p.persuade_fails = 0
             p.interacting = False
             p.ai_target = None
+            p.carrying = None
 
         if self.enable_ai_teammate:
             if AI_TEAMMATE_ID not in self.players:
@@ -206,6 +208,8 @@ class GameRoom:
             if player:
                 player.persuade_wins += 1
                 player.fixes_done += 1
+        if player.carrying and station in ITEMS[player.carrying].target_stations:
+            player.carrying = None
             self.log_event("persuade_ok", actor, f"嘴炮成功安抚「{crisis.passenger_persona}」")
         else:
             self.stats.rating = max(0.0, self.stats.rating - 12.0)
@@ -264,10 +268,13 @@ class GameRoom:
             player.y = max(min_y, min(max_y, player.y + player.vy * speed * dt))
 
             if player.interacting:
+                self._pickup_item(player)
                 station = self._nearest_station_in_range(player)
                 if station and station in self.crises:
                     crisis = self.crises[station]
                     rate = 24.0 if player.is_ai else 38.0
+                    if player.carrying and station in ITEMS[player.carrying].target_stations:
+                        rate *= 1.8
                     crisis.progress = min(100.0, crisis.progress + rate * dt)
                     player.work_ticks += 1
                     if crisis.progress >= 100.0:
@@ -315,6 +322,14 @@ class GameRoom:
             ai.interacting = False
             return
 
+        if ai.carrying is None:
+            matching = [k for k,v in ITEMS.items() if ai.ai_target in v.target_stations]
+            wrong = [k for k in ITEMS if k not in matching]
+            ai.carrying = random.choice(matching if random.random() < 0.8 or not wrong else wrong)
+            if ai.carrying in wrong:
+                ai.speech = "????????????????"
+                self.push_chat(ai.name, "ai_teammate", ai.speech)
+                self.log_event("ai_wrong_item", ai.name, ai.carrying)
         target_st = STATIONS[ai.ai_target]
         dx = target_st.x - ai.x
         dy = target_st.y - ai.y
@@ -330,6 +345,12 @@ class GameRoom:
             if now >= ai.speech_until and random.random() < 0.02:
                 ai.speech = random.choice(["胶带贴紧了别晃！", "这破飞机真费手！", "谁来搭把手啊！"])
                 ai.speech_until = now + 3.0
+
+    def _pickup_item(self, player: PlayerState) -> None:
+        for item in ITEMS.values():
+            if math.hypot(player.x-item.x, player.y-item.y) <= item.radius + 14.0:
+                player.carrying = item.id
+                return
 
     def _nearest_station_in_range(self, player: PlayerState) -> StationId | None:
         best: StationId | None = None
@@ -378,6 +399,7 @@ class GameRoom:
             "remaining_sec": round(remaining, 1),
             "duration_sec": int(self.flight_duration_sec),
             "stats": self.stats.to_dict(),
+            "items": [it.to_dict() for it in ITEMS.values()],
             "stations": [
                 {"id": st.id, "name": st.name, "role": st.role, "x": st.x, "y": st.y, "radius": st.radius}
                 for st in STATIONS.values()
