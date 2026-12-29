@@ -172,3 +172,15 @@ def test_director_event_and_role_bonus_contract() -> None:
     room.start_match(False); room.next_event_at = 0; room.tick(0.01)
     assert room.active_event is not None
     assert room.snapshot()["active_event"]["id"] in {"captain_toilet", "luggage_burst", "mystery_inspector"}
+
+def test_eight_player_chaos_stress_smoke() -> None:
+    room = GameRoom("STRESS", flight_duration_sec=3)
+    for i in range(8):
+        p = room.add_player(str(i)); room.set_player_role(p.id, ("captain", "mechanic", "attendant", "intern")[i % 4])
+    room.start_match(True, "chaos")
+    for tick in range(60):
+        for p in list(room.players.values()):
+            if not p.is_ai: room.set_player_input(p.id, 1, 0, True, drop=(tick % 10 == 0))
+        room.tick(0.1)
+        assert all(95 <= p.x <= 725 and 72 <= p.y <= 368 for p in room.players.values())
+    assert room.snapshot()["difficulty"] == "chaos"
