@@ -151,7 +151,7 @@ class GameRoom:
         self.elapsed_sec = 0.0
         self.next_crisis_at = 2.0
 
-        for p in self.players.values():
+        for idx, p in enumerate(self.players.values()):
             p.fixes_done = 0
             p.work_ticks = 0
             p.persuade_wins = 0
@@ -161,6 +161,8 @@ class GameRoom:
             p.carrying = None
             p.bump_drops = 0
             p.bump_cooldown_until = 0.0
+            if not p.is_ai:
+                p.x, p.y = SPAWN_POINTS[idx % len(SPAWN_POINTS)]
 
         if self.enable_ai_teammate:
             if AI_TEAMMATE_ID not in self.players:
@@ -284,6 +286,12 @@ class GameRoom:
             self.active_event = DirectorEventState(eid, title, desc, duration)
             self.push_chat("AI导演", "system", f"🎬 {title}：{desc}")
             self.log_event("director_event", "AI导演", title)
+            ai = self.players.get(AI_TEAMMATE_ID)
+            if ai:
+                ai.ai_target = "cockpit" if eid == "captain_toilet" else ("cabin" if eid == "luggage_burst" and "cabin" in self.crises else (min(self.crises.values(), key=lambda c: c.created_at).station if self.crises else None))
+                ai.speech = {"captain_toilet": "我来扶住机头，厕所不能耽误飞行！", "luggage_burst": "行李炸了我也要修！", "mystery_inspector": "暗访来了，大家装得专业点！"}[eid]
+                ai.speech_until = now + 5.0
+                self.push_chat(ai.name, "ai_teammate", ai.speech)
 
         # 1. 定时刷出危机（最后 35 秒频率加快，制造高潮）
         if self.elapsed_sec >= self.next_crisis_at:
