@@ -22,7 +22,9 @@ from app.models import (
     StationId,
 )
 
-PLAYER_COLORS = ["#38bdf8", "#fb7185", "#facc15", "#a78bfa", "#34d399"]
+PLAYER_COLORS = ["#38bdf8", "#fb7185", "#facc15", "#a78bfa", "#34d399", "#f97316", "#22d3ee", "#e879f9"]
+MAX_HUMAN_PLAYERS = 8
+SPAWN_POINTS = [(150,100),(300,100),(500,100),(680,120),(680,320),(500,350),(300,350),(150,320)]
 AI_TEAMMATE_ID = "ai_adai"
 AI_TEAMMATE_NAME = "阿呆(AI空少)"
 CABIN_BOUNDS = (95.0, 725.0, 72.0, 368.0)  # min_x, max_x, min_y, max_y
@@ -96,12 +98,14 @@ class GameRoom:
         pid = uuid.uuid4().hex[:8]
         color = PLAYER_COLORS[self._color_idx % len(PLAYER_COLORS)]
         self._color_idx += 1
-        spawn_x = 430.0 + random.uniform(-35.0, 35.0)
-        spawn_y = 220.0 + random.uniform(-35.0, 35.0)
+        spawn_x, spawn_y = SPAWN_POINTS[self._color_idx % len(SPAWN_POINTS)]
         player = PlayerState(id=pid, name=name.strip()[:16] or "倒霉机长", color=color, x=spawn_x, y=spawn_y)
         self.players[pid] = player
         self.push_chat("广播", "system", f"「{player.name}」登机就位！准备起飞。")
         return player
+
+    def can_join(self) -> bool:
+        return self.human_count() < MAX_HUMAN_PLAYERS
 
     def remove_player(self, player_id: str) -> None:
         player = self.players.pop(player_id, None)
@@ -251,11 +255,15 @@ class GameRoom:
 
         # 1. 定时刷出危机（最后 35 秒频率加快，制造高潮）
         if self.elapsed_sec >= self.next_crisis_at:
-            max_concurrent = 3 if self.elapsed_sec > self.flight_duration_sec - 35 else 2
+            humans = max(1, self.human_count())
+            max_concurrent = 4 if humans >= 6 else (3 if humans >= 3 else 2)
+            if self.elapsed_sec > self.flight_duration_sec - 35 and humans < 6:
+                max_concurrent += 1
             if len(self.crises) < max_concurrent:
                 self.spawn_crisis()
             interval = random.uniform(7.5, 11.5) if self.elapsed_sec > self.flight_duration_sec - 35 else random.uniform(11.0, 15.5)
-            self.next_crisis_at = self.elapsed_sec + interval
+            scale = max(0.45, 1.0 - 0.08 * (humans - 1))
+            self.next_crisis_at = self.elapsed_sec + interval * scale
 
         # 2. 更新 AI 猪队友寻路与维修行为
         self._tick_ai_teammate(dt, now)

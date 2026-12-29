@@ -179,6 +179,10 @@ async def create_room() -> dict[str, str]:
 async def room_ws(websocket: WebSocket, room_code: str, name: str = "倒霉机长") -> None:
     await websocket.accept()
     room = manager.get_or_create_room(room_code)
+    if not room.can_join():
+        await websocket.send_json({"type": "error", "message": "房间已满（最多 8 人）"})
+        await websocket.close(code=4008)
+        return
     player = room.add_player(name)
     manager.sockets[room.room_code][player.id] = websocket
 

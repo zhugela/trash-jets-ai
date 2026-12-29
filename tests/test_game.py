@@ -125,3 +125,28 @@ def test_websocket_two_player_room_sync() -> None:
             assert started is not None
             assert len(started["players"]) == 3  # 2 真人 + 1 AI 猪队友
             assert len(started["crises"]) >= 1
+
+
+def test_eight_humans_and_ai_capacity() -> None:
+    room = GameRoom("EIGHT")
+    players = [room.add_player(str(i)) for i in range(8)]
+    assert len({p.color for p in players}) == 8
+    assert room.can_join() is False
+    room.start_match(enable_ai_teammate=True)
+    assert len(room.players) == 9
+
+
+def test_items_turbulence_and_chain() -> None:
+    room = GameRoom("M1", flight_duration_sec=30)
+    player = room.add_player("测试")
+    room.start_match(enable_ai_teammate=False)
+    player.x, player.y = 315.0, 145.0
+    room.set_player_input(player.id, 0, 0, True)
+    room.tick(0.1)
+    assert player.carrying == "extinguisher"
+    room.elapsed_sec = 8.0
+    room.tick(0.01)
+    assert room.crises["engine_top"].chain_triggered
+    assert "cabin" in room.crises
+    assert 0 <= room.stats.turbulence <= 1
+    assert len(room.snapshot()["items"]) == 3
