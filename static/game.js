@@ -6,7 +6,7 @@
   let roomCode = "";
   let latestState = null;
   let lastChatHash = "";
-  let reportShownForMatch = false;
+  let reportShownForMatch = false;`n  let reconnectAttempts = 0; let reconnectTimer = null; let intentionalClose = false;
 
   const keys = { w: false, a: false, s: false, d: false, interact: false, drop: false };
   const clouds = Array.from({ length: 12 }, () => ({
@@ -30,9 +30,9 @@
     })
     .catch(() => {});
 
-  async function joinRoom() {
-    const name = ($("playerNameInput").value || "倒霉机长").trim();
-    let code = ($("roomCodeInput").value || "").trim().toUpperCase();
+  async function joinRoom(isReconnect = false) {
+    const name = ($("playerNameInput").value || "倒霉机长").trim();`n    if (isReconnect && !roomCode) return;
+    let code = roomCode || ($("roomCodeInput").value || "").trim().toUpperCase();
     if (!code) {
       const res = await fetch("/api/rooms", { method: "POST" });
       const data = await res.json();
@@ -51,7 +51,7 @@
         $("gameView").style.display = "grid";
         $("roomCodeDisplay").textContent = `房间 ${roomCode}`;
         $("copyLinkBtn").style.display = "inline-block";
-        window.history.replaceState({}, "", `/?room=${encodeURIComponent(roomCode)}`);
+        window.history.replaceState({}, "", `/?room=${encodeURIComponent(roomCode)}`); reconnectAttempts=0; $("networkStatus").textContent="在线"; $("reconnectBtn").style.display="none";
       } else if (msg.type === "state") {
         latestState = msg;
         syncHUD(msg);
@@ -63,7 +63,7 @@
     };
   }
 
-  $("joinBtn").addEventListener("click", joinRoom);
+  $("joinBtn").addEventListener("click", joinRoom);`n  $("reconnectBtn").addEventListener("click",()=>{clearTimeout(reconnectTimer); joinRoom(true);});
   $("copyLinkBtn").addEventListener("click", async () => {
     const url = `${window.location.origin}/?room=${encodeURIComponent(roomCode)}`;
     try {
@@ -410,6 +410,7 @@
   }
   requestAnimationFrame(draw);
 })();
+
 
 
 
