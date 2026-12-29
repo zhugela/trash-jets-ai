@@ -50,11 +50,11 @@
   - [ ] `frontend/review`（`192c846c-3995-4342-9178-e4e627a9a06b`）只读复审
   - [ ] `frontend/verify`（`4b4733eb-5ea3-4b80-9cf7-04e64e5743cc`）独立验收
 
-### M3.5：3D 头顶聊天气泡 + 一键复制群聊开黑文案 + 机舱视觉终极抛光（PR 前最终全量复审与验收中 · `1da1121`）
+### M3.5：3D 头顶聊天气泡 + 一键复制群聊开黑文案 + 机舱视觉终极抛光（最终修边中 · 准备提 PR）
 - **派活对象**：`frontend/dev`（GPT-6.3-Astra `low`，`orca_session_id:c4f04342-fc9c-4b03-8441-17875e44b497`）
 - **当前进度**：
   - [x] `frontend/dev` 已提交 `1da1121`
-  - [ ] `frontend/review`（`192c846c-3995-4342-9178-e4e627a9a06b`）PR 前最终全量只读复审
-  - [ ] `frontend/verify`（`4b4733eb-5ea3-4b80-9cf7-04e64e5743cc`）PR 前最终全量独立验收
-  - [ ] 全部 PASS 后向负责人汇报准备提 GitHub PR（绝不直接合入 `master`）
+  - [x] `frontend/verify`（`4b4733eb-5ea3-4b80-9cf7-04e64e5743cc`）全量验收 PASS
+  - [x] `frontend/review`（`192c846c-3995-4342-9178-e4e627a9a06b`）仅报 1 个细节：`/api/server-info` 失败/404/localhost 时 `copyLanBtn` 仍隐藏
+  - [ ] `frontend/dev` 修边：回退显示 `copyLanBtn` 并复制当前 `origin` 联机链接 → 准备提 GitHub PR（绝不直接合入 `master`）
 
