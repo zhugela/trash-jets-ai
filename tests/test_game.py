@@ -1,0 +1,127 @@
+from __future__ import annotations
+
+import asyncio
+
+from fastapi.testclient import TestClient
+
+from app.ai_brain import SlowBrainService
+from app.engine import AI_TEAMMATE_ID, GameRoom
+from app.main import app
+from app.models import STATIONS
+
+
+def test_engine_start_repair_and_win() -> None:
+    room = GameRoom(room_code="TEST", flight_duration_sec=5.0)
+    player = room.add_player("亮哥")
+    room.start_match(enable_ai_teammate=False)
+
+    assert room.phase == "playing"
+    assert "engine_top" in room.crises
+
+    # 把玩家放到左引擎位置并按住维修键，验证危机可以被扑灭
+    st = STATIONS["engine_top"]
+    player.x, player.y = st.x, st.y
+    room.set_player_input(player.id, 0.0, 0.0, True)
+
+    for _ in range(50):
+        room.tick(0.1)
+        if "engine_top" not in room.crises:
+            break
+
+    assert "engine_top" not in room.crises
+    assert player.fixes_done >= 1
+
+    # 推进剩余倒计时直到平安降落
+    ended = False
+    for _ in range(100):
+        room.crises.clear()
+        if room.tick(0.1):
+            ended = True
+            break
+
+    assert ended is True
+    assert room.phase == "ended"
+    assert room.survived is True
+
+
+def test_engine_ai_teammate_moves_and_fixes_crisis() -> None:
+    room = GameRoom(room_code="AIBOT", flight_duration_sec=60.0)
+    room.add_player("机长")
+    room.start_match(enable_ai_teammate=True)
+    assert AI_TEAMMATE_ID in room.players
+    assert "engine_top" in room.crises
+
+    for _ in range(120):
+        room.tick(0.1)
+        if "engine_top" not in room.crises:
+            break
+
+    assert "engine_top" not in room.crises
+    assert room.players[AI_TEAMMATE_ID].fixes_done >= 1
+
+
+def test_slow_brain_fallback_command_persuasion_and_report() -> None:
+    brain = SlowBrainService()
+    brain.base_url = ""  # 强制走内置回退模式
+
+    cmd = asyncio.run(brain.parse_teammate_command("亮哥", "阿呆快去驾驶舱稳住高度", []))
+    assert cmd["station"] == "cockpit"
+    assert cmd["source"] == "fallback"
+
+    ok = asyncio.run(
+        brain.judge_passenger_persuasion("亮哥", "大爷别生气，给您免费升头等舱！", "带活鸡的张大爷", "带活鸡上机")
+    )
+    assert ok["success"] is True
+    assert ok["bonus_hull"] == 5
+
+    bad = asyncio.run(
+        brain.judge_passenger_persuasion("亮哥", "闭嘴滚出去", "带活鸡的张大爷", "带活鸡上机")
+    )
+    assert bad["success"] is False
+
+    report = asyncio.run(
+        brain.generate_blackbox_report(
+            survived=True,
+            reason="奇迹降落",
+            duration_sec=120,
+            stats={"hull": 72.0, "altitude": 85.0, "rating": 90.0},
+            players=[
+                {"name": "亮哥", "is_ai": False, "fixes_done": 4, "work_ticks": 120, "persuade_wins": 2, "persuade_fails": 0},
+                {"name": "阿呆(AI空少)", "is_ai": True, "fixes_done": 1, "work_ticks": 40, "persuade_wins": 0, "persuade_fails": 0},
+            ],
+            event_log=[{"elapsed_sec": 12, "event": "crisis_fixed", "actor": "亮哥", "detail": "解决了左引擎起火"}],
+        )
+    )
+    assert report.outcome_title
+    assert len(report.awards) >= 2
+
+
+def test_websocket_two_player_room_sync() -> None:
+    client = TestClient(app)
+    resp = client.get("/api/health")
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "ok"
+
+    room_code = client.post("/api/rooms").json()["room_code"]
+    with client.websocket_connect(f"/ws/{room_code}?name=机长A") as ws1:
+        w1 = ws1.receive_json()
+        assert w1["type"] == "welcome"
+        s1 = ws1.receive_json()
+        assert s1["type"] == "state"
+
+        with client.websocket_connect(f"/ws/{room_code}?name=副驾B") as ws2:
+            w2 = ws2.receive_json()
+            assert w2["type"] == "welcome"
+            s2 = ws2.receive_json()
+            assert len(s2["players"]) == 2
+
+            ws1.send_json({"type": "start", "enable_ai_teammate": True})
+            started = None
+            for _ in range(5):
+                msg = ws2.receive_json()
+                if msg.get("phase") == "playing":
+                    started = msg
+                    break
+            assert started is not None
+            assert len(started["players"]) == 3  # 2 真人 + 1 AI 猪队友
+            assert len(started["crises"]) >= 1

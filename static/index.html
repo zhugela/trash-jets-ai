@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>糊弄航空 TrashJets AI · 多人合作派对 MVP</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="badge">TRASH JETS AI</span>
+      <h1>糊弄航空 · 996次破烂航班</h1>
+    </div>
+    <div class="room-bar" id="roomBar">
+      <span id="roomCodeDisplay" class="pill">未进房</span>
+      <button id="copyLinkBtn" class="btn small" style="display:none">复制双人联机链接</button>
+      <span id="aiModeBadge" class="pill dim">慢脑检测中…</span>
+    </div>
+  </header>
+
+  <!-- 登录/建房大厅 -->
+  <section id="joinView" class="join-card">
+    <h2>欢迎登机！胶带已备好，全凭乐观起飞</h2>
+    <p class="subtitle">2~4 人实时联机（单人自动配 AI 猪队友「阿呆」）。撑过 120 秒活着降落就算赢！</p>
+    <div class="form-row">
+      <label>你的机组成员代号</label>
+      <input id="playerNameInput" type="text" maxlength="16" placeholder="例如：机长亮哥" value="机长亮哥" />
+    </div>
+    <div class="form-row">
+      <label>房间号（留空则自动新建，或填朋友的 4 位房号）</label>
+      <input id="roomCodeInput" type="text" maxlength="8" placeholder="留空新建房间，如 A7K2" />
+    </div>
+    <div class="actions">
+      <button id="joinBtn" class="btn primary large">登机进房</button>
+    </div>
+    <div class="tips-grid">
+      <div><strong>WASD / 方向键</strong><span>机舱走位</span></div>
+      <div><strong>按住 空格 / E</strong><span>灭火、贴胶带、拉高度、哄乘客</span></div>
+      <div><strong>聊天框打字</strong><span>喊「阿呆去灭火」或直接嘴炮忽悠闹事乘客</span></div>
+    </div>
+  </section>
+
+  <!-- 主游戏区 -->
+  <main id="gameView" class="game-layout" style="display:none">
+    <div class="stage-col">
+      <!-- 顶部生命条 HUD -->
+      <div class="hud">
+        <div class="stat-box">
+          <div class="stat-label"><span>🔧 机身完整度</span><strong id="hullVal">100%</strong></div>
+          <div class="bar"><i id="hullBar" class="fill green"></i></div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label"><span>🛫 飞行高度</span><strong id="altVal">100%</strong></div>
+          <div class="bar"><i id="altBar" class="fill blue"></i></div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label"><span>⭐ 乘客好评</span><strong id="rateVal">100%</strong></div>
+          <div class="bar"><i id="rateBar" class="fill gold"></i></div>
+        </div>
+        <div class="timer-box">
+          <span>降落倒计时</span>
+          <strong id="timerVal">120s</strong>
+        </div>
+      </div>
+
+      <!-- 2D 机舱画布 -->
+      <div class="canvas-wrap">
+        <canvas id="cabinCanvas" width="800" height="440"></canvas>
+
+        <!-- 大厅等待起飞遮罩 -->
+        <div id="lobbyOverlay" class="overlay">
+          <div class="overlay-card">
+            <h3>机舱就位！随时起飞</h3>
+            <p id="lobbyPlayersText">当前机组成员：1 人</p>
+            <label class="checkbox-row">
+              <input type="checkbox" id="aiToggle" checked />
+              带上 AI 猪队友「阿呆(AI空少)」（听得懂人话，会跑去修飞机）
+            </label>
+            <div class="actions">
+              <button id="startBtn" class="btn primary large">🛫 立即起飞（120秒）</button>
+            </div>
+            <p class="tiny">提示：点击右上角「复制双人联机链接」在新标签页打开，立刻体验 2 人同屏联机！</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 当前危机速览 -->
+      <div id="crisisStrip" class="crisis-strip">
+        <span class="dim">当前机舱风平浪静，先检查胶带够不够用…</span>
+      </div>
+    </div>
+
+    <!-- 右侧对讲机与嘴炮区 -->
+    <aside class="chat-col">
+      <div class="chat-header">
+        <strong>📻 机舱对讲机 · 嘴炮 / 指挥阿呆</strong>
+        <span class="tiny">客舱闹事时直接打字忽悠乘客；喊「阿呆」指挥AI队友</span>
+      </div>
+      <div id="chatList" class="chat-list"></div>
+      <div class="quick-chips">
+        <button class="chip" data-msg="阿呆快去灭火修引擎！">🔥 阿呆修引擎</button>
+        <button class="chip" data-msg="阿呆快去驾驶舱稳住高度！">🛫 阿呆开飞机</button>
+        <button class="chip" data-msg="大爷别生气，给您免费升头等舱还送优惠券！">🎁 嘴炮升舱安抚</button>
+        <button class="chip" data-msg="闭嘴别闹了，信不信把你扔出去！">💢 怒怼乘客(高危)</button>
+      </div>
+      <form id="chatForm" class="chat-form">
+        <input id="chatInput" type="text" maxlength="120" placeholder="打字指挥阿呆，或嘴炮安抚奇葩乘客…" autocomplete="off" />
+        <button type="submit" class="btn primary">发送</button>
+      </form>
+    </aside>
+  </main>
+
+  <!-- 局后《民航黑匣子甩锅报告》弹窗 -->
+  <div id="reportModal" class="modal" style="display:none">
+    <div class="modal-card">
+      <div class="report-tag">民航总局 · 黑匣子甩锅报告</div>
+      <h2 id="reportTitle">正在打捞黑匣子…</h2>
+      <p id="reportSummary" class="report-summary"></p>
+      <div id="reportAwards" class="awards-grid"></div>
+      <div class="highlights-box">
+        <h4>📼 黑匣子实锤录音</h4>
+        <ul id="reportHighlights"></ul>
+      </div>
+      <div class="actions">
+        <button id="restartBtn" class="btn primary large">再来一趟航班</button>
+        <button id="closeReportBtn" class="btn">留在机舱</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/game.js"></script>
+</body>
+</html>

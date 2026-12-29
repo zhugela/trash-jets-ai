@@ -1,0 +1,377 @@
+(() => {
+  const $ = (id) => document.getElementById(id);
+
+  let ws = null;
+  let myId = null;
+  let roomCode = "";
+  let latestState = null;
+  let lastChatHash = "";
+  let reportShownForMatch = false;
+
+  const keys = { w: false, a: false, s: false, d: false, interact: false };
+  const clouds = Array.from({ length: 12 }, () => ({
+    x: Math.random() * 800,
+    y: Math.random() * 440,
+    r: 18 + Math.random() * 34,
+    speed: 45 + Math.random() * 75,
+  }));
+
+  // 预填 URL 上的 room 参数，支持复制链接直接进同一个房间
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("room")) {
+    $("roomCodeInput").value = params.get("room").toUpperCase();
+  }
+
+  // 检查慢脑模式（真实 LLM 还是零配置内置喜剧模式）
+  fetch("/api/health")
+    .then((r) => r.json())
+    .then((d) => {
+      $("aiModeBadge").textContent = d.llm_enabled ? "🧠 慢脑：真实 LLM" : "🧠 慢脑：内置喜剧模式（免Key可玩）";
+    })
+    .catch(() => {});
+
+  async function joinRoom() {
+    const name = ($("playerNameInput").value || "倒霉机长").trim();
+    let code = ($("roomCodeInput").value || "").trim().toUpperCase();
+    if (!code) {
+      const res = await fetch("/api/rooms", { method: "POST" });
+      const data = await res.json();
+      code = data.room_code;
+    }
+    roomCode = code;
+    const proto = window.location.protocol === "https:" ? "wss" : "ws";
+    ws = new WebSocket(`${proto}://${window.location.host}/ws/${encodeURIComponent(code)}?name=${encodeURIComponent(name)}`);
+
+    ws.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === "welcome") {
+        myId = msg.player_id;
+        roomCode = msg.room_code;
+        $("joinView").style.display = "none";
+        $("gameView").style.display = "grid";
+        $("roomCodeDisplay").textContent = `房间 ${roomCode}`;
+        $("copyLinkBtn").style.display = "inline-block";
+        window.history.replaceState({}, "", `/?room=${encodeURIComponent(roomCode)}`);
+      } else if (msg.type === "state") {
+        latestState = msg;
+        syncHUD(msg);
+      }
+    };
+
+    ws.onclose = () => {
+      $("roomCodeDisplay").textContent = "连接已断开（刷新重连）";
+    };
+  }
+
+  $("joinBtn").addEventListener("click", joinRoom);
+  $("copyLinkBtn").addEventListener("click", async () => {
+    const url = `${window.location.origin}/?room=${encodeURIComponent(roomCode)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      $("copyLinkBtn").textContent = "已复制！快发给朋友/新标签页打开";
+      setTimeout(() => ($("copyLinkBtn").textContent = "复制双人联机链接"), 2200);
+    } catch (_) {
+      prompt("复制此链接发给朋友一起登机：", url);
+    }
+  });
+
+  function startMatch() {
+    if (!ws || ws.readyState !== 1) return;
+    reportShownForMatch = false;
+    $("reportModal").style.display = "none";
+    ws.send(JSON.stringify({ type: "start", enable_ai_teammate: $("aiToggle").checked }));
+  }
+
+  $("startBtn").addEventListener("click", startMatch);
+  $("restartBtn").addEventListener("click", startMatch);
+  $("closeReportBtn").addEventListener("click", () => ($("reportModal").style.display = "none"));
+
+  // 聊天与嘴炮输入
+  function sendChat(text) {
+    if (!ws || ws.readyState !== 1) return;
+    const clean = text.trim();
+    if (!clean) return;
+    ws.send(JSON.stringify({ type: "chat", text: clean }));
+  }
+
+  $("chatForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    sendChat($("chatInput").value);
+    $("chatInput").value = "";
+    $("chatInput").blur();
+  });
+
+  document.querySelectorAll(".chip").forEach((btn) => {
+    btn.addEventListener("click", () => sendChat(btn.dataset.msg));
+  });
+
+  // 键盘控制（在聊天框打字时不劫持 WASD）
+  function isTyping() {
+    const el = document.activeElement;
+    return el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA");
+  }
+
+  function updateKey(e, down) {
+    if (isTyping()) return;
+    const k = e.key.toLowerCase();
+    if (k === "w" || k === "arrowup") keys.w = down;
+    else if (k === "s" || k === "arrowdown") keys.s = down;
+    else if (k === "a" || k === "arrowleft") keys.a = down;
+    else if (k === "d" || k === "arrowright") keys.d = down;
+    else if (k === " " || k === "e") {
+      keys.interact = down;
+      e.preventDefault();
+    } else return;
+    pushInput();
+  }
+
+  window.addEventListener("keydown", (e) => updateKey(e, true));
+  window.addEventListener("keyup", (e) => updateKey(e, false));
+
+  function pushInput() {
+    if (!ws || ws.readyState !== 1 || !latestState || latestState.phase !== "playing") return;
+    const vx = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
+    const vy = (keys.s ? 1 : 0) - (keys.w ? 1 : 0);
+    ws.send(JSON.stringify({ type: "input", vx, vy, interacting: keys.interact }));
+  }
+  setInterval(pushInput, 80);
+
+  function syncHUD(st) {
+    $("hullVal").textContent = `${Math.round(st.stats.hull)}%`;
+    $("altVal").textContent = `${Math.round(st.stats.altitude)}%`;
+    $("rateVal").textContent = `${Math.round(st.stats.rating)}%`;
+    $("hullBar").style.width = `${st.stats.hull}%`;
+    $("altBar").style.width = `${st.stats.altitude}%`;
+    $("rateBar").style.width = `${st.stats.rating}%`;
+    $("timerVal").textContent = st.phase === "playing" ? `${Math.ceil(st.remaining_sec)}s` : (st.phase === "ended" ? "结束" : `${st.duration_sec}s`);
+
+    $("lobbyOverlay").style.display = st.phase === "lobby" ? "flex" : "none";
+    if (st.phase === "lobby") {
+      const names = st.players.filter((p) => !p.is_ai).map((p) => p.name).join("、");
+      $("lobbyPlayersText").textContent = `当前已登机玩家（${st.players.filter((p) => !p.is_ai).length}人）：${names}`;
+    }
+
+    // 危机栏
+    const strip = $("crisisStrip");
+    if (!st.crises.length) {
+      strip.innerHTML = `<span class="dim">✨ 当前机舱暂时平安，抓紧喘口气（或去驾驶舱稳高度）…</span>`;
+    } else {
+      strip.innerHTML = st.crises
+        .map((c) => `<span class="crisis-tag">⚠️ ${c.title}（修复 ${Math.round(c.progress)}%）</span>`)
+        .join("");
+    }
+
+    // 聊天栏（仅变更时重绘，防止抖动）
+    const hash = JSON.stringify(st.chat);
+    if (hash !== lastChatHash) {
+      lastChatHash = hash;
+      const list = $("chatList");
+      list.innerHTML = st.chat
+        .map((m) => `<div class="msg ${m.role}"><span class="who">${escapeHtml(m.sender)}:</span>${escapeHtml(m.text)}</div>`)
+        .join("");
+      list.scrollTop = list.scrollHeight;
+    }
+
+    // 结局黑匣子报告弹窗
+    if (st.phase === "ended" && !reportShownForMatch) {
+      $("reportModal").style.display = "flex";
+      if (st.blackbox_report) {
+        reportShownForMatch = true;
+        renderReport(st.blackbox_report);
+      } else {
+        $("reportTitle").textContent = st.survived ? "🎉 奇迹降落！正在打印黑匣子报告…" : "💥 飞机炸了！正在打捞黑匣子…";
+        $("reportSummary").textContent = st.end_reason;
+        $("reportAwards").innerHTML = "";
+        $("reportHighlights").innerHTML = "";
+      }
+    }
+  }
+
+  function renderReport(rep) {
+    $("reportTitle").textContent = rep.outcome_title;
+    $("reportSummary").textContent = rep.summary + (rep.source === "llm" ? "（由 LLM 黑匣子调查官生成）" : "（内置调查官生成）");
+    $("reportAwards").innerHTML = (rep.awards || [])
+      .map(
+        (a) =>
+          `<div class="award-card"><div class="atitle">🏆 ${escapeHtml(a.title)}</div><div class="awinner">${escapeHtml(a.winner)}</div><div class="areason">${escapeHtml(a.reason)}</div></div>`
+      )
+      .join("");
+    $("reportHighlights").innerHTML = (rep.highlights || [])
+      .map((h) => `<li>${escapeHtml(h)}</li>`)
+      .join("");
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+  }
+
+  // ===== 2D 俯视角机舱渲染循环 =====
+  const canvas = $("cabinCanvas");
+  const ctx = canvas.getContext("2d");
+  let lastFrame = performance.now();
+
+  function draw(now) {
+    const dt = Math.min(0.05, (now - lastFrame) / 1000);
+    lastFrame = now;
+
+    ctx.save();
+    // 危机越多飞机越抖！
+    const crisisCount = latestState ? latestState.crises.length : 0;
+    if (latestState && latestState.phase === "playing" && crisisCount > 0) {
+      const shake = crisisCount * 1.4;
+      ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+    }
+
+    // 天空背景
+    const sky = ctx.createLinearGradient(0, 0, 0, 440);
+    sky.addColorStop(0, "#102a54");
+    sky.addColorStop(1, "#1e3a6d");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, 800, 440);
+
+    // 滚动云朵
+    ctx.fillStyle = "rgba(255,255,255,0.12)";
+    for (const c of clouds) {
+      c.x -= c.speed * dt;
+      if (c.x < -60) { c.x = 860; c.y = Math.random() * 440; }
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 机翼
+    ctx.fillStyle = "#334155";
+    ctx.beginPath();
+    ctx.moveTo(310, 145); ctx.lineTo(470, 145); ctx.lineTo(430, 32); ctx.lineTo(350, 32); ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(310, 295); ctx.lineTo(470, 295); ctx.lineTo(430, 408); ctx.lineTo(350, 408); ctx.closePath(); ctx.fill();
+
+    // 机身主体
+    ctx.fillStyle = "#1e293b";
+    ctx.strokeStyle = "#94a3b8";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(80, 130, 620, 180, [40, 110, 110, 40]);
+    ctx.fill();
+    ctx.stroke();
+
+    // 胶带补丁装饰
+    ctx.fillStyle = "rgba(203, 213, 225, 0.35)";
+    ctx.save(); ctx.translate(520, 142); ctx.rotate(-0.2); ctx.fillRect(-20, -6, 40, 12); ctx.restore();
+    ctx.save(); ctx.translate(275, 292); ctx.rotate(0.25); ctx.fillRect(-22, -6, 44, 12); ctx.restore();
+
+    // 驾驶舱玻璃
+    ctx.fillStyle = "rgba(56, 189, 248, 0.25)";
+    ctx.beginPath();
+    ctx.roundRect(645, 165, 42, 110, 16);
+    ctx.fill();
+
+    // 客舱过道虚线
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+    ctx.setLineDash([8, 8]);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(120, 220); ctx.lineTo(635, 220);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (latestState) {
+      const crisisMap = Object.fromEntries(latestState.crises.map((c) => [c.station, c]));
+
+      // 画 4 个交互工位
+      for (const st of latestState.stations) {
+        const crisis = crisisMap[st.id];
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, st.radius * 0.72, 0, Math.PI * 2);
+        ctx.fillStyle = crisis ? "rgba(251, 113, 133, 0.30)" : "rgba(56, 189, 248, 0.14)";
+        ctx.fill();
+        ctx.lineWidth = crisis ? 3 : 2;
+        ctx.strokeStyle = crisis ? "#fb7185" : "#475569";
+        ctx.stroke();
+
+        // 工位文字
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "bold 13px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(st.name, st.x, st.y - 2);
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "11px sans-serif";
+        ctx.fillText(st.role, st.x, st.y + 14);
+
+        // 危机火焰/感叹号 & 维修进度条
+        if (crisis) {
+          const pulse = Math.sin(now / 120) * 4;
+          ctx.fillStyle = "#f97316";
+          ctx.font = "bold 20px sans-serif";
+          ctx.fillText(st.id === "cabin" ? "🤬" : (st.id === "cockpit" ? "⚡" : "🔥"), st.x, st.y - 30 + pulse);
+
+          // 进度条
+          ctx.fillStyle = "#0f172a";
+          ctx.fillRect(st.x - 36, st.y + 24, 72, 8);
+          ctx.fillStyle = "#34d399";
+          ctx.fillRect(st.x - 36, st.y + 24, 72 * (crisis.progress / 100), 8);
+        }
+        ctx.restore();
+      }
+
+      // 画所有玩家与 AI 猪队友
+      for (const p of latestState.players) {
+        ctx.save();
+        // 阴影
+        ctx.fillStyle = "rgba(0,0,0,0.35)";
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y + 18, 16, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 角色圆身子
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 17, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = p.id === myId ? 3 : 2;
+        ctx.strokeStyle = p.id === myId ? "#ffffff" : "#0f172a";
+        ctx.stroke();
+
+        // 搞笑豆豆眼
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(p.x - 5, p.y - 4, 4, 0, Math.PI * 2); ctx.arc(p.x + 5, p.y - 4, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath(); ctx.arc(p.x - 4, p.y - 4, 2, 0, Math.PI * 2); ctx.arc(p.x + 6, p.y - 4, 2, 0, Math.PI * 2); ctx.fill();
+
+        // 干活扳手图标
+        if (p.interacting) {
+          ctx.font = "15px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("🔧", p.x + 18, p.y - 10);
+        }
+
+        // 昵称
+        ctx.fillStyle = p.is_ai ? "#fdba74" : "#f8fafc";
+        ctx.font = "bold 12px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(p.name, p.x, p.y + 32);
+
+        // 头顶气泡
+        if (p.speech) {
+          ctx.font = "12px sans-serif";
+          const w = Math.min(200, ctx.measureText(p.speech).width + 18);
+          ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+          ctx.strokeStyle = p.is_ai ? "#fb923c" : "#34d399";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.roundRect(p.x - w / 2, p.y - 46, w, 24, 8);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#f8fafc";
+          ctx.fillText(p.speech.slice(0, 18), p.x, p.y - 30);
+        }
+        ctx.restore();
+      }
+    }
+
+    ctx.restore();
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+})();

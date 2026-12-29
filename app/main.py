@@ -1,0 +1,214 @@
+"""TrashJets AI（糊弄航空）FastAPI + WebSocket 多人派对服务端。"""
+
+from __future__ import annotations
+
+import asyncio
+import random
+import string
+import time
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from app.ai_brain import SlowBrainService
+from app.engine import GameRoom
+
+STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+TICK_HZ = 15.0
+
+
+class RoomManager:
+    def __init__(self) -> None:
+        self.rooms: dict[str, GameRoom] = {}
+        self.sockets: dict[str, dict[str, WebSocket]] = {}
+        self.brain = SlowBrainService()
+        self._loop_task: asyncio.Task[None] | None = None
+
+    def get_or_create_room(self, room_code: str) -> GameRoom:
+        code = room_code.strip().upper()[:8] or self.new_room_code()
+        if code not in self.rooms:
+            self.rooms[code] = GameRoom(room_code=code)
+            self.sockets[code] = {}
+        return self.rooms[code]
+
+    def new_room_code(self) -> str:
+        return "".join(random.choices(string.ascii_uppercase + string.digits, k=4))
+
+    async def broadcast(self, room_code: str) -> None:
+        room = self.rooms.get(room_code)
+        conns = self.sockets.get(room_code)
+        if not room or not conns:
+            return
+        payload = room.snapshot()
+        dead: list[str] = []
+        for pid, ws in list(conns.items()):
+            try:
+                await ws.send_json(payload)
+            except Exception:
+                dead.append(pid)
+        for pid in dead:
+            conns.pop(pid, None)
+            room.remove_player(pid)
+
+    async def handle_chat(self, room: GameRoom, player_id: str, text: str) -> None:
+        clean = text.strip()[:120]
+        player = room.players.get(player_id)
+        if not clean or not player:
+            return
+
+        room.push_chat(player.name, "player", clean)
+        player.speech = clean[:22]
+        player.speech_until = time.time() + 3.5
+        await self.broadcast(room.room_code)
+
+        if room.phase != "playing":
+            return
+
+        # 慢脑路由 1：若玩家显式叫阿呆/下达维修指令，或者当前无客舱乘客危机 → 走 AI 猪队友指令解析
+        is_ai_cmd = any(
+            k in clean for k in ("阿呆", "灭火", "引擎", "开飞机", "驾驶", "胶带", "漏油", "帮忙", "干活")
+        )
+        cabin_crisis = room.crises.get("cabin")
+
+        if cabin_crisis and not is_ai_cmd:
+            asyncio.create_task(self._run_passenger_persuasion(room, player_id, player.name, clean, cabin_crisis))
+        elif room.enable_ai_teammate:
+            asyncio.create_task(self._run_teammate_command(room, player.name, clean))
+
+    async def _run_passenger_persuasion(
+        self, room: GameRoom, player_id: str, player_name: str, text: str, crisis: Any
+    ) -> None:
+        result = await self.brain.judge_passenger_persuasion(
+            player_name=player_name,
+            message=text,
+            persona=crisis.passenger_persona or "奇葩乘客",
+            crisis_title=crisis.title,
+        )
+        room.apply_persuasion_result(
+            player_id=player_id,
+            success=result["success"],
+            passenger_reply=result["passenger_reply"],
+            bonus_hull=result["bonus_hull"],
+        )
+        await self.broadcast(room.room_code)
+
+    async def _run_teammate_command(self, room: GameRoom, player_name: str, text: str) -> None:
+        crises = [c.to_dict() for c in room.crises.values()]
+        result = await self.brain.parse_teammate_command(player_name, text, crises)
+        room.assign_ai_target(result["station"], result["reply"])
+        await self.broadcast(room.room_code)
+
+    async def _generate_report(self, room: GameRoom) -> None:
+        players_summary = [
+            {
+                "name": p.name,
+                "is_ai": p.is_ai,
+                "fixes_done": p.fixes_done,
+                "work_ticks": p.work_ticks,
+                "persuade_wins": p.persuade_wins,
+                "persuade_fails": p.persuade_fails,
+            }
+            for p in room.players.values()
+        ]
+        report = await self.brain.generate_blackbox_report(
+            survived=room.survived,
+            reason=room.end_reason,
+            duration_sec=int(room.elapsed_sec),
+            stats=room.stats.to_dict(),
+            players=players_summary,
+            event_log=[e.to_dict() for e in room.event_log],
+        )
+        room.blackbox_report = report
+        await self.broadcast(room.room_code)
+
+    async def game_loop(self) -> None:
+        dt = 1.0 / TICK_HZ
+        while True:
+            await asyncio.sleep(dt)
+            for code, room in list(self.rooms.items()):
+                if room.phase == "playing":
+                    ended = room.tick(dt)
+                    if ended:
+                        asyncio.create_task(self._generate_report(room))
+                    await self.broadcast(code)
+
+
+manager = RoomManager()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    manager._loop_task = asyncio.create_task(manager.game_loop())
+    try:
+        yield
+    finally:
+        if manager._loop_task:
+            manager._loop_task.cancel()
+
+
+app = FastAPI(title="糊弄航空 TrashJets AI", lifespan=lifespan)
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+
+@app.get("/")
+async def index() -> FileResponse:
+    return FileResponse(STATIC_DIR / "index.html")
+
+
+@app.get("/api/health")
+async def health() -> dict[str, Any]:
+    return {
+        "status": "ok",
+        "llm_enabled": manager.brain.llm_enabled,
+        "rooms": len(manager.rooms),
+    }
+
+
+@app.post("/api/rooms")
+async def create_room() -> dict[str, str]:
+    code = manager.new_room_code()
+    manager.get_or_create_room(code)
+    return {"room_code": code}
+
+
+@app.websocket("/ws/{room_code}")
+async def room_ws(websocket: WebSocket, room_code: str, name: str = "倒霉机长") -> None:
+    await websocket.accept()
+    room = manager.get_or_create_room(room_code)
+    player = room.add_player(name)
+    manager.sockets[room.room_code][player.id] = websocket
+
+    await websocket.send_json({"type": "welcome", "player_id": player.id, "room_code": room.room_code})
+    await manager.broadcast(room.room_code)
+
+    try:
+        while True:
+            data = await websocket.receive_json()
+            msg_type = data.get("type")
+            if msg_type == "input":
+                room.set_player_input(
+                    player.id,
+                    float(data.get("vx", 0.0)),
+                    float(data.get("vy", 0.0)),
+                    bool(data.get("interacting", False)),
+                )
+            elif msg_type == "start":
+                enable_ai = data.get("enable_ai_teammate")
+                room.start_match(enable_ai_teammate=bool(enable_ai) if enable_ai is not None else None)
+                await manager.broadcast(room.room_code)
+            elif msg_type == "chat":
+                await manager.handle_chat(room, player.id, str(data.get("text", "")))
+    except WebSocketDisconnect:
+        pass
+    finally:
+        manager.sockets.get(room.room_code, {}).pop(player.id, None)
+        room.remove_player(player.id)
+        if room.human_count() == 0:
+            manager.rooms.pop(room.room_code, None)
+            manager.sockets.pop(room.room_code, None)
+        else:
+            await manager.broadcast(room.room_code)
