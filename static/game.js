@@ -147,7 +147,7 @@
     const src = passengerAvatar(value);
     return src ? `<img class="passenger-avatar" src="${src}" alt="" aria-hidden="true" onerror="this.hidden=true">` : "";
   }
-  function syncHUD(st) {
+  function syncHUD(st) {`n    window.trashJetsSfx?.unlock?.();`n    if (st.crises?.length) window.trashJetsSfx?.crisis?.();
     if (window.update3DState) window.update3DState(st);
     $("hullVal").textContent = `${Math.round(st.stats.hull)}%`;
     $("altVal").textContent = `${Math.round(st.stats.altitude)}%`;
@@ -387,6 +387,7 @@
   }
   requestAnimationFrame(draw);
 })();
+
 
 
 

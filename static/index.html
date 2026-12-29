@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>糊弄航空 TrashJets AI · 多人合作派对 MVP</title>
   <link rel="stylesheet" href="/static/style.css" />
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.161.0/examples/jsm/"}}</script>`n</head>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.161.0/examples/jsm/"}}</script>
+</head>
 <body>
   <header class="topbar">
     <div class="brand">
@@ -22,7 +23,7 @@
   <!-- 登录/建房大厅 -->
   <section id="joinView" class="join-card">
     <h2>欢迎登机！胶带已备好，全凭乐观起飞</h2>
-    <p class="subtitle">2~4 人实时联机（单人自动配 AI 猪队友「阿呆」）。撑过 120 秒活着降落就算赢！</p>
+    <p class="subtitle">1~8 人实时联机（支持 6~8 名同学同房开黑，单人自动配 AI 猪队友「阿呆」）。撑过 120 秒活着降落就算赢！</p>
     <div class="form-row">
       <label>你的机组成员代号</label>
       <input id="playerNameInput" type="text" maxlength="16" placeholder="例如：机长亮哥" value="机长亮哥" />
@@ -129,8 +130,10 @@
     </div>
   </div>
 
-  <script src="/static/game.js"></script>`n  <script type="module" src="/static/scene3d.js"></script><script type="module" src="/static/sfx.js"></script>
+  <script src="/static/game.js"></script>
+  <script type="module" src="/static/scene3d.js"></script><script type="module" src="/static/sfx.js"></script>
 </body>
 </html>
+
 
 
