@@ -18,12 +18,16 @@
 - **交付结果**：
   - [x] 已完成零构建 Three.js 等距 3D 低模机舱、消费 `manifest.json` 与程序化低模回退。
 
-### Step 3：对标《ALL PASSENGERS BUCKLE UP》Steam 级 3D 喜剧演出与零依赖合成音效 + 6~8 人联机适配（最终复审与验收中 · `88d0a48` + `c894608`）
+### Step 3：对标《ALL PASSENGERS BUCKLE UP》Steam 级 3D 喜剧演出与零依赖合成音效 + 6~8 人联机适配（`88d0a48` + `c894608`，进入 M1.5 合并升级）
 - **派活对象**：`frontend/dev`（GPT-6.3-Astra `low`，`orca_session_id:c4f04342-fc9c-4b03-8441-17875e44b497`）
-- **派活理由**：`frontend/review` 与 `frontend/verify` 对 `449c6eb` 报出阻塞项，叠加负责人新增「6~8 名同学同房联机」目标，统一由 GPT-6.3 一次修完并自测。
-- **当前进度**：
-  - [x] `frontend/dev` 已提交 `88d0a48` + `c894608`（接通全套音效 + 补齐 3D 粒子/动作/道具 + 清理 HTML 残留 + 6~8 人联机适配）
-  - [ ] `frontend/review`（`192c846c-3995-4342-9178-e4e627a9a06b`）最终只读复审
-  - [ ] `frontend/verify`（`4b4733eb-5ea3-4b80-9cf7-04e64e5743cc`）最终独立验收
-  - [ ] 负责人拍板（绝不直接合入 `master`）
+- **当前状态**：`88d0a48` + `c894608` 已接通音效与 8 人文案；`scene3d.js` 3D 粒子/动作/道具合并纳入 M1.5 一次补齐打磨。
+
+### M1.5：Steam 级 3D 机舱表现力拉满 + 抛接道具 + 一键导出甩锅 PNG 长图（进行中）
+- **派活对象**：`frontend/dev`（GPT-6.3-Astra `low`，`orca_session_id:c4f04342-fc9c-4b03-8441-17875e44b497`）
+- **派活理由**：遵循负责人全速推进指令与「Neon 定规格/复审，GPT-6.3 写全部代码并自测」分工；全部改动收敛在 `static/` 零构建目录内。
+- **交付清单**：
+  - [ ] `static/scene3d.js` 补齐并打磨 3D 粒子火焰/黑烟/脉冲光圈、角色 Q 弹走路与修复摆动、8 色角色区分、以及 `items`/`dropped_items`/`player.carrying` 3D 低模道具（灭火器/胶带/零食盒）
+  - [ ] `static/game.js` 支持 `Q` / `Shift` 发送 `drop: true` 抛接道具（聊天框聚焦防误触）
+  - [ ] 局后战报弹窗新增「📸 一键保存甩锅长图」按钮，纯前端离屏 Canvas 绘制并下载 PNG 长图
+  - [ ] 纯 UTF-8 无 BOM、`node --check` 全部 JS 通过 → `frontend/review` 与 `frontend/verify` 验收 → 负责人拍板（绝不直接合入 `master`）
 
