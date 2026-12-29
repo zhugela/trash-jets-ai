@@ -9,6 +9,7 @@
   let reportShownForMatch = false;
   let selectedDifficulty = "normal";
   let lanOrigin = window.location.origin;
+  $("lanHint").textContent = "当前地址";
   let reconnectAttempts = 0; let reconnectTimer = null; let intentionalClose = false;
 
   const keys = { w: false, a: false, s: false, d: false, interact: false, drop: false };
@@ -19,7 +20,7 @@
     speed: 45 + Math.random() * 75,
   }));
 
-  fetch("/api/server-info").then(r=>r.ok?r.json():{}).then(d=>{const u=d.lan_url||d.url;if(u&&!u.includes("localhost")&&!u.includes("127.0.0.1")){lanOrigin=u.replace(/\/$/,""); $("lanHint").textContent=lanOrigin; $("copyLanBtn").style.display="inline-block";}}).catch(()=>{});
+  fetch("/api/server-info").then(r=>r.ok?r.json():{}).then(d=>{const u=d.lan_url||d.url;if(u&&!u.includes("localhost")&&!u.includes("127.0.0.1")){lanOrigin=u.replace(/\/$/,""); $("lanHint").textContent=lanOrigin;}}).catch(()=>{});
   $("copyLanBtn").addEventListener("click",async()=>{const u=`${lanOrigin}/?room=${encodeURIComponent(roomCode)}`;try{await navigator.clipboard.writeText(u);$("lanHint").textContent="已复制";}catch(_){prompt("局域网链接",u);}});
   document.querySelectorAll("[data-difficulty]").forEach(b=>b.addEventListener("click",()=>{selectedDifficulty=b.dataset.difficulty;document.querySelectorAll("[data-difficulty]").forEach(x=>x.classList.toggle("active",x===b));}));
   $("copyGroupBtn").addEventListener("click",async()=>{const u=`${lanOrigin}/?room=${encodeURIComponent(roomCode)}`;const t=`✈️【糊弄航空 996 航班急招临时工】房号 ${roomCode}，6~8 人 3D 联机边修飞机边甩锅！点链接直接登机：${u}`;try{await navigator.clipboard.writeText(t);$("copyGroupBtn").textContent="已复制";setTimeout(()=>$("copyGroupBtn").textContent="📋 复制群聊开黑文案",1800);}catch(_){prompt("群聊文案",t);}});
@@ -420,6 +421,8 @@
   }
   requestAnimationFrame(draw);
 })();
+
+
 
 
 
