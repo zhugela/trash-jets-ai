@@ -355,4 +355,5 @@ body {
 .highlights-box ul { margin: 0; padding-left: 18px; font-size: 12px; color: #cbd5e1; line-height: 1.6; }
 
 .passenger-avatar { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(255,255,255,.45); vertical-align: middle; margin-right: 6px; }
-.crisis-tag, .msg, .award-card { display: flex; align-items: center; gap: 4px; }
+.crisis-tag, .msg { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }`n.award-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+

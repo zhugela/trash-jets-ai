@@ -1,4 +1,4 @@
-﻿{
+{
   "version": "1.0",
   "loader": {"three": "GLTFLoader", "async": true, "cache": "URL-keyed promise cache", "timeoutMs": 8000, "onError": "use fallback geometry without blocking the game"},
   "models": [

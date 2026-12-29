@@ -1,4 +1,4 @@
-﻿(() => {
+(() => {
   const $ = (id) => document.getElementById(id);
 
   let ws = null;
@@ -178,7 +178,7 @@
       lastChatHash = hash;
       const list = $("chatList");
       list.innerHTML = st.chat
-        .map((m) => `<div class="msg ${m.role}">${avatarMarkup(m.sender + " " + m.text)}<span class="who">${escapeHtml(m.sender)}:</span>${escapeHtml(m.text)}</div>`)
+        .map((m) => `<div class="msg ${m.role}">${avatarMarkup(m.sender)}<span class="who">${escapeHtml(m.sender)}:</span>${escapeHtml(m.text)}</div>`)
         .join("");
       list.scrollTop = list.scrollHeight;
     }
@@ -386,4 +386,5 @@
   }
   requestAnimationFrame(draw);
 })();
+
 
