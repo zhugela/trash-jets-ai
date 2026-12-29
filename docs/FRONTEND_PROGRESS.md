@@ -22,12 +22,19 @@
 - **派活对象**：`frontend/dev`（GPT-6.3-Astra `low`，`orca_session_id:c4f04342-fc9c-4b03-8441-17875e44b497`）
 - **当前状态**：`88d0a48` + `c894608` 已接通音效与 8 人文案；`scene3d.js` 3D 粒子/动作/道具合并纳入 M1.5 一次补齐打磨。
 
-### M1.5：Steam 级 3D 机舱表现力拉满 + 抛接道具 + 一键导出甩锅 PNG 长图（进行中）
+### M1.5：Steam 级 3D 机舱表现力拉满 + 抛接道具 + 一键导出甩锅 PNG 长图（复审与验收中 · `8c1c62e`）
 - **派活对象**：`frontend/dev`（GPT-6.3-Astra `low`，`orca_session_id:c4f04342-fc9c-4b03-8441-17875e44b497`）
-- **派活理由**：遵循负责人全速推进指令与「Neon 定规格/复审，GPT-6.3 写全部代码并自测」分工；全部改动收敛在 `static/` 零构建目录内。
+- **当前进度**：
+  - [x] `frontend/dev` 已提交 `8c1c62e`
+  - [ ] `frontend/review`（`192c846c-3995-4342-9178-e4e627a9a06b`）只读复审
+  - [ ] `frontend/verify`（`4b4733eb-5ea3-4b80-9cf7-04e64e5743cc`）独立验收
+
+### M2：8 人搞笑职业大厅 + 突发事件横幅 + 3D 胜利彩纸 + 手机触屏开黑（进行中）
+- **派活对象**：`frontend/dev`（GPT-6.3-Astra `low`，`orca_session_id:c4f04342-fc9c-4b03-8441-17875e44b497`）
+- **派活理由**：遵循负责人「绝不停机」指令，在 M1.5 进入复审验收的同时无缝开启 M2 冲刺；全部改动收敛在 `static/` 零构建目录内。
 - **交付清单**：
-  - [ ] `static/scene3d.js` 补齐并打磨 3D 粒子火焰/黑烟/脉冲光圈、角色 Q 弹走路与修复摆动、8 色角色区分、以及 `items`/`dropped_items`/`player.carrying` 3D 低模道具（灭火器/胶带/零食盒）
-  - [ ] `static/game.js` 支持 `Q` / `Shift` 发送 `drop: true` 抛接道具（聊天框聚焦防误触）
-  - [ ] 局后战报弹窗新增「📸 一键保存甩锅长图」按钮，纯前端离屏 Canvas 绘制并下载 PNG 长图
+  - [ ] 8 人搞笑职业大厅（玩家列表色标+昵称+职业；4 职业按钮发送 `{type: "select_role", role}`）
+  - [ ] 突发大事件顶部倒计时横幅（可选 `state.active_event`）+ 严重危机 3D 红灯频闪 + 胜利降落 3D 彩纸粒子
+  - [ ] 手机端触屏开黑兼容（窄屏/触屏自动显示虚拟方向键 + 互动/丢道具按钮，桌面端自动隐藏）
   - [ ] 纯 UTF-8 无 BOM、`node --check` 全部 JS 通过 → `frontend/review` 与 `frontend/verify` 验收 → 负责人拍板（绝不直接合入 `master`）
 
