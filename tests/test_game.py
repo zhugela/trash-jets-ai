@@ -150,3 +150,25 @@ def test_items_turbulence_and_chain() -> None:
     assert "cabin" in room.crises
     assert 0 <= room.stats.turbulence <= 1
     assert len(room.snapshot()["items"]) == 3
+
+
+def test_drop_pass_and_collision_stays_in_bounds() -> None:
+    room = GameRoom("DROP")
+    a, b = room.add_player("a"), room.add_player("b")
+    room.start_match(False)
+    a.carrying = "snack_box"; a.x = b.x = 95.0; a.y = b.y = 72.0
+    room.set_player_input(a.id, 1, 0, False, drop=True)
+    assert b.carrying == "snack_box" or room.dropped_items
+    room.stats.turbulence = 0.8; a.vx = 1.0; b.carrying = "duct_tape"
+    room.tick(0.01)
+    assert 95 <= a.x <= 725 and 72 <= a.y <= 368
+
+
+def test_director_event_and_role_bonus_contract() -> None:
+    room = GameRoom("ROLE")
+    p = room.add_player("captain")
+    assert room.set_player_role(p.id, "captain") is True
+    assert room.set_player_role(p.id, "invalid") is False
+    room.start_match(False); room.next_event_at = 0; room.tick(0.01)
+    assert room.active_event is not None
+    assert room.snapshot()["active_event"]["id"] in {"captain_toilet", "luggage_burst", "mystery_inspector"}

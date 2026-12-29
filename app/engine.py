@@ -447,6 +447,9 @@ class GameRoom:
                 nx, ny = dx/d, dy/d
                 push = (28-d)*.5
                 a.x -= nx*push; a.y -= ny*push; b.x += nx*push; b.y += ny*push
+                min_x, max_x, min_y, max_y = CABIN_BOUNDS
+                a.x = max(min_x, min(max_x, a.x)); a.y = max(min_y, min(max_y, a.y))
+                b.x = max(min_x, min(max_x, b.x)); b.y = max(min_y, min(max_y, b.y))
                 if self.stats.turbulence >= .65 and (math.hypot(a.vx,a.vy) >= .7 or math.hypot(b.vx,b.vy) >= .7) and self.elapsed_sec >= max(a.bump_cooldown_until,b.bump_cooldown_until):
                     bumper, victim = (a,b) if math.hypot(a.vx,a.vy) >= math.hypot(b.vx,b.vy) else (b,a)
                     if victim.carrying:
