@@ -257,10 +257,16 @@ class SlowBrainService:
             talker = max(players, key=lambda p: p["persuade_wins"])
             if talker["persuade_wins"] > 0:
                 awards.append({
-                    "title": "金牌大忽悠",
+                    "title": "嘴强王者",
                     "winner": talker["name"],
                     "reason": f"嘴炮成功安抚奇葩乘客 {talker['persuade_wins']} 次，画大饼功力深厚。",
                 })
+            bumper = max(players, key=lambda p: p.get("bump_drops", 0))
+            if bumper.get("bump_drops", 0) > 0:
+                awards.append({"title": "过道碰碰车", "winner": bumper["name"], "reason": f"撞落队友道具 {bumper['bump_drops']} 次。"})
+            fixer = max(players, key=lambda p: p["fixes_done"])
+            if fixer["fixes_done"] > 0:
+                awards.append({"title": "9.9 胶带战神", "winner": fixer["name"], "reason": f"修复危机 {fixer['fixes_done']} 次。"})
 
         highlights = [
             f"[{e['elapsed_sec']}s] {e['actor']}：{e['detail'] or e['event']}"

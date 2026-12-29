@@ -15,6 +15,7 @@ from app.models import (
     BlackboxReport,
     ChatMessage,
     CrisisState,
+    DroppedItem,
     EventLogItem,
     PlaneStats,
     PlayerState,
@@ -86,6 +87,7 @@ class GameRoom:
     crises: dict[StationId, CrisisState] = field(default_factory=dict)
     chat: list[ChatMessage] = field(default_factory=list)
     event_log: list[EventLogItem] = field(default_factory=list)
+    dropped_items: list[DroppedItem] = field(default_factory=list)
     started_at: float = 0.0
     elapsed_sec: float = 0.0
     next_crisis_at: float = 0.0
@@ -134,6 +136,7 @@ class GameRoom:
         self.stats = PlaneStats()
         self.crises.clear()
         self.event_log.clear()
+        self.dropped_items.clear()
         self.blackbox_report = None
         self.end_reason = ""
         self.survived = False
@@ -149,6 +152,8 @@ class GameRoom:
             p.interacting = False
             p.ai_target = None
             p.carrying = None
+            p.bump_drops = 0
+            p.bump_cooldown_until = 0.0
 
         if self.enable_ai_teammate:
             if AI_TEAMMATE_ID not in self.players:
@@ -168,7 +173,7 @@ class GameRoom:
         # 立即触发第一起危机，0秒进入手忙脚乱状态
         self.spawn_crisis(preferred_station="engine_top")
 
-    def set_player_input(self, player_id: str, vx: float, vy: float, interacting: bool) -> None:
+    def set_player_input(self, player_id: str, vx: float, vy: float, interacting: bool, drop: bool = False) -> None:
         player = self.players.get(player_id)
         if not player or player.is_ai:
             return
@@ -179,6 +184,8 @@ class GameRoom:
         player.vx = vx
         player.vy = vy
         player.interacting = interacting
+        if drop and player.carrying:
+            self._drop_or_pass(player)
 
     def assign_ai_target(self, station: StationId | None, speech: str) -> None:
         ai = self.players.get(AI_TEAMMATE_ID)
@@ -275,6 +282,9 @@ class GameRoom:
             player.x = max(min_x, min(max_x, player.x + player.vx * speed * dt))
             player.y = max(min_y, min(max_y, player.y + player.vy * speed * dt))
 
+            if self.stats.turbulence >= 0.65:
+                player.x = max(min_x, min(max_x, player.x + math.sin(self.elapsed_sec * 6.0) * 55.0 * self.stats.turbulence * dt))
+
             if player.interacting:
                 self._pickup_item(player)
                 station = self._nearest_station_in_range(player)
@@ -290,6 +300,8 @@ class GameRoom:
                 elif station == "cockpit" and self.stats.altitude < 100.0:
                     self.stats.altitude = min(100.0, self.stats.altitude + 8.0 * dt)
                     player.work_ticks += 1
+
+        self._resolve_collisions()
 
         # 4. 连锁危机与颠簸度
         turbulence = 0.0
@@ -368,10 +380,46 @@ class GameRoom:
                 ai.speech_until = now + 3.0
 
     def _pickup_item(self, player: PlayerState) -> None:
+        for dropped in list(self.dropped_items):
+            if math.hypot(player.x - dropped.x, player.y - dropped.y) <= 48.0:
+                player.carrying = dropped.item_id
+                self.dropped_items.remove(dropped)
+                return
         for item in ITEMS.values():
             if math.hypot(player.x-item.x, player.y-item.y) <= item.radius + 14.0:
                 player.carrying = item.id
                 return
+
+    def _drop_or_pass(self, player: PlayerState) -> None:
+        nearby = [p for p in self.players.values() if p.id != player.id and p.carrying is None and math.hypot(p.x-player.x, p.y-player.y) <= 70]
+        item = player.carrying
+        if nearby:
+            nearby[0].carrying, player.carrying = item, None
+            return
+        mag = math.hypot(player.vx, player.vy) or 1.0
+        x = max(CABIN_BOUNDS[0], min(CABIN_BOUNDS[1], player.x + player.vx / mag * 32))
+        y = max(CABIN_BOUNDS[2], min(CABIN_BOUNDS[3], player.y + player.vy / mag * 32))
+        self.dropped_items.append(DroppedItem(uuid.uuid4().hex[:6], item, x, y))
+        player.carrying = None
+
+    def _resolve_collisions(self) -> None:
+        ps = list(self.players.values())
+        for i, a in enumerate(ps):
+            for b in ps[i+1:]:
+                dx, dy = b.x-a.x, b.y-a.y
+                d = math.hypot(dx, dy)
+                if d >= 28: continue
+                if d == 0: dx, dy, d = 1.0, 0.0, 1.0
+                nx, ny = dx/d, dy/d
+                push = (28-d)*.5
+                a.x -= nx*push; a.y -= ny*push; b.x += nx*push; b.y += ny*push
+                if self.stats.turbulence >= .65 and (math.hypot(a.vx,a.vy) >= .7 or math.hypot(b.vx,b.vy) >= .7) and self.elapsed_sec >= max(a.bump_cooldown_until,b.bump_cooldown_until):
+                    bumper, victim = (a,b) if math.hypot(a.vx,a.vy) >= math.hypot(b.vx,b.vy) else (b,a)
+                    if victim.carrying:
+                        self.dropped_items.append(DroppedItem(uuid.uuid4().hex[:6], victim.carrying, victim.x, victim.y)); victim.carrying=None
+                        bumper.bump_drops += 1; a.bump_cooldown_until = b.bump_cooldown_until = self.elapsed_sec + 1.5
+                        self.push_chat("机舱警报", "system", f"💥 {bumper.name} 把 {victim.name} 的道具撞飞了！")
+                        self.log_event("bump_drop", bumper.name, f"撞落 {victim.name} 的道具")
 
     def _nearest_station_in_range(self, player: PlayerState) -> StationId | None:
         best: StationId | None = None
@@ -427,6 +475,7 @@ class GameRoom:
             ],
             "players": [p.to_dict(now) for p in self.players.values()],
             "crises": [c.to_dict() for c in self.crises.values()],
+            "dropped_items": [d.to_dict() for d in self.dropped_items],
             "chat": [m.to_dict() for m in self.chat[-16:]],
             "survived": self.survived,
             "end_reason": self.end_reason,

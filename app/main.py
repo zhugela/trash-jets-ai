@@ -111,6 +111,7 @@ class RoomManager:
                 "work_ticks": p.work_ticks,
                 "persuade_wins": p.persuade_wins,
                 "persuade_fails": p.persuade_fails,
+                "bump_drops": p.bump_drops,
             }
             for p in room.players.values()
         ]
@@ -199,6 +200,7 @@ async def room_ws(websocket: WebSocket, room_code: str, name: str = "倒霉机�
                     float(data.get("vx", 0.0)),
                     float(data.get("vy", 0.0)),
                     bool(data.get("interacting", False)),
+                    drop=bool(data.get("drop", False)),
                 )
             elif msg_type == "start":
                 enable_ai = data.get("enable_ai_teammate")
