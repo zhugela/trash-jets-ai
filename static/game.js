@@ -6,7 +6,8 @@
   let roomCode = "";
   let latestState = null;
   let lastChatHash = "";
-  let reportShownForMatch = false;`n  let reconnectAttempts = 0; let reconnectTimer = null; let intentionalClose = false;
+  let reportShownForMatch = false;
+  let reconnectAttempts = 0; let reconnectTimer = null; let intentionalClose = false;
 
   const keys = { w: false, a: false, s: false, d: false, interact: false, drop: false };
   const clouds = Array.from({ length: 12 }, () => ({
@@ -31,7 +32,8 @@
     .catch(() => {});
 
   async function joinRoom(isReconnect = false) {
-    const name = ($("playerNameInput").value || "倒霉机长").trim();`n    if (isReconnect && !roomCode) return;
+    const name = ($("playerNameInput").value || "倒霉机长").trim();
+    if (isReconnect && !roomCode) return;
     let code = roomCode || ($("roomCodeInput").value || "").trim().toUpperCase();
     if (!code) {
       const res = await fetch("/api/rooms", { method: "POST" });
@@ -63,7 +65,8 @@
     };
   }
 
-  $("joinBtn").addEventListener("click", joinRoom);`n  $("reconnectBtn").addEventListener("click",()=>{clearTimeout(reconnectTimer); joinRoom(true);});
+  $("joinBtn").addEventListener("click", joinRoom);
+  $("reconnectBtn").addEventListener("click",()=>{clearTimeout(reconnectTimer); joinRoom(true);});
   $("copyLinkBtn").addEventListener("click", async () => {
     const url = `${window.location.origin}/?room=${encodeURIComponent(roomCode)}`;
     try {
@@ -410,6 +413,7 @@
   }
   requestAnimationFrame(draw);
 })();
+
 
 
 
