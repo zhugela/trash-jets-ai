@@ -138,8 +138,7 @@ class GameRoom:
     def start_match(self, enable_ai_teammate: bool | None = None, difficulty: str | None = None) -> None:
         if enable_ai_teammate is not None:
             self.enable_ai_teammate = enable_ai_teammate
-        if difficulty in ("chill", "normal", "chaos"):
-            self.difficulty = difficulty
+        self.difficulty = difficulty if difficulty in ("chill", "normal", "chaos") else "normal"
         self.phase = "playing"
         self.stats = PlaneStats()
         self.crises.clear()

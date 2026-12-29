@@ -29,6 +29,19 @@ class RoomManager:
         self.sockets: dict[str, dict[str, WebSocket]] = {}
         self.brain = SlowBrainService()
         self._loop_task: asyncio.Task[None] | None = None
+        self.room_tasks: dict[str, set[asyncio.Task[Any]]] = {}
+
+    def _spawn_room_task(self, room_code: str, coro: Any) -> asyncio.Task[Any]:
+        task = asyncio.create_task(coro)
+        self.room_tasks.setdefault(room_code, set()).add(task)
+        task.add_done_callback(lambda t: self.room_tasks.get(room_code, set()).discard(t))
+        return task
+
+    def _destroy_room(self, room_code: str) -> None:
+        for task in self.room_tasks.pop(room_code, set()):
+            task.cancel()
+        self.rooms.pop(room_code, None)
+        self.sockets.pop(room_code, None)
 
     def get_or_create_room(self, room_code: str) -> GameRoom:
         code = room_code.strip().upper()[:8] or self.new_room_code()
@@ -84,12 +97,16 @@ class RoomManager:
     async def _run_passenger_persuasion(
         self, room: GameRoom, player_id: str, player_name: str, text: str, crisis: Any
     ) -> None:
-        result = await self.brain.judge_passenger_persuasion(
+        try:
+            result = await self.brain.judge_passenger_persuasion(
             player_name=player_name,
             message=text,
             persona=crisis.passenger_persona or "奇葩乘客",
             crisis_title=crisis.title,
-        )
+            )
+        except asyncio.CancelledError:
+            return
+        if self.rooms.get(room.room_code) is not room: return
         room.apply_persuasion_result(
             player_id=player_id,
             success=result["success"],
@@ -100,7 +117,11 @@ class RoomManager:
 
     async def _run_teammate_command(self, room: GameRoom, player_name: str, text: str) -> None:
         crises = [c.to_dict() for c in room.crises.values()]
-        result = await self.brain.parse_teammate_command(player_name, text, crises)
+        try:
+            result = await self.brain.parse_teammate_command(player_name, text, crises)
+        except asyncio.CancelledError:
+            return
+        if self.rooms.get(room.room_code) is not room: return
         room.assign_ai_target(result["station"], result["reply"])
         await self.broadcast(room.room_code)
 
@@ -117,14 +138,18 @@ class RoomManager:
             }
             for p in room.players.values()
         ]
-        report = await self.brain.generate_blackbox_report(
+        try:
+            report = await self.brain.generate_blackbox_report(
             survived=room.survived,
             reason=room.end_reason,
             duration_sec=int(room.elapsed_sec),
             stats=room.stats.to_dict(),
             players=players_summary,
             event_log=[e.to_dict() for e in room.event_log],
-        )
+            )
+        except asyncio.CancelledError:
+            return
+        if self.rooms.get(room.room_code) is not room: return
         room.blackbox_report = report
         await self.broadcast(room.room_code)
 
@@ -136,7 +161,7 @@ class RoomManager:
                 if room.phase == "playing":
                     ended = room.tick(dt)
                     if ended:
-                        asyncio.create_task(self._generate_report(room))
+                        self._spawn_room_task(code, self._generate_report(room))
                     await self.broadcast(code)
 
 
@@ -232,7 +257,6 @@ async def room_ws(websocket: WebSocket, room_code: str, name: str = "倒霉机�
         manager.sockets.get(room.room_code, {}).pop(player.id, None)
         room.remove_player(player.id)
         if room.human_count() == 0:
-            manager.rooms.pop(room.room_code, None)
-            manager.sockets.pop(room.room_code, None)
+            manager._destroy_room(room.room_code)
         else:
             await manager.broadcast(room.room_code)
