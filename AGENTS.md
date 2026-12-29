@@ -16,7 +16,14 @@
 | `backend/review` | 后端审查（Antigravity） | **只读**（审 diff、并发/超时/AI 幻觉防护/安全，输出三级审查意见） | 全部源码 |
 | `backend/verify` | 后端独立验收（Antigravity） | **只读**（实跑 `pytest -v` + 至少 2 条变异验证，不采信自述） | 全部源码 |
 
-## 2. 三大基础决策技能（`.agents/skills/`）
+## 2. 总控动态派活路由（Antigravity 总控必读）
+
+`frontend/control` 与 `backend/control`（Antigravity）在把任务派给开发侧时，**按复杂度动态选择执行 Agent**，不再一刀切：
+- **复杂任务 → 派 `antigravity`（agy）**：跨多模块架构改动、快慢脑并发/状态机设计、AI Prompt/路由与实证研究、WebSocket 契约变更、高风险安全或疑难 Bug 根因排查。
+- **一般/常规任务 → 派 `codex`**：文件边界清晰的单模块实现、Canvas/CSS 样式与交互微调、补充单元测试、明确任务书下的常规功能或小 Bug 修复。
+- 派活方式：通过 `orca agent launch --agent antigravity|codex --worktree <dev-worktree> --prompt '<任务书>'` 或向对应会话发送任务；每次派活必须在进度板注明选用 `agy` 或 `codex` 的一句理由。
+
+## 3. 三大基础决策技能（`.agents/skills/`）
 
 所有总控、审查与验收 Agent 在做方案决策、需求拆解和验收前，优先调用项目内 3 个核心技能：
 - `/design-principles`（`.agents/skills/design-principles/SKILL.md`）：遇到分叉时的取舍铁律
