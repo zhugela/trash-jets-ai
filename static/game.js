@@ -84,7 +84,8 @@
 
   $("startBtn").addEventListener("click", startMatch);
   $("restartBtn").addEventListener("click", startMatch);
-  $("closeReportBtn").addEventListener("click", () => ($("reportModal").style.display = "none"));`n  $("exportReportBtn").addEventListener("click", exportReportPng);
+  $("closeReportBtn").addEventListener("click", () => ($("reportModal").style.display = "none"));
+  $("exportReportBtn").addEventListener("click", exportReportPng);
 
   // 聊天与嘴炮输入
   function sendChat(text) {
@@ -118,7 +119,10 @@
     else if (k === "s" || k === "arrowdown") keys.s = down;
     else if (k === "a" || k === "arrowleft") keys.a = down;
     else if (k === "d" || k === "arrowright") keys.d = down;
-    else if (k === "q" || k === "shift") {`n      keys.drop = down;`n      e.preventDefault();`n    } else if (k === " " || k === "e") {
+    else if (k === "q" || k === "shift") {
+      keys.drop = down;
+      e.preventDefault();
+    } else if (k === " " || k === "e") {
       keys.interact = down;
       e.preventDefault();
     } else return;
@@ -400,6 +404,7 @@
   }
   requestAnimationFrame(draw);
 })();
+
 
 
 
