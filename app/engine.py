@@ -208,8 +208,8 @@ class GameRoom:
             if player:
                 player.persuade_wins += 1
                 player.fixes_done += 1
-        if player.carrying and station in ITEMS[player.carrying].target_stations:
-            player.carrying = None
+            if player.carrying == "snack_box":
+                player.carrying = None
             self.log_event("persuade_ok", actor, f"嘴炮成功安抚「{crisis.passenger_persona}」")
         else:
             self.stats.rating = max(0.0, self.stats.rating - 12.0)
@@ -283,7 +283,20 @@ class GameRoom:
                     self.stats.altitude = min(100.0, self.stats.altitude + 8.0 * dt)
                     player.work_ticks += 1
 
-        # 4. 活跃危机持续扣血
+        # 4. 连锁危机与颠簸度
+        turbulence = 0.0
+        for crisis in list(self.crises.values()):
+            turbulence += {"engine_top": .30, "engine_bottom": .30, "cockpit": .35, "cabin": .10}[crisis.station]
+            if crisis.station in ("engine_top", "engine_bottom") and self.elapsed_sec - crisis.created_at >= 8.0 and not crisis.chain_triggered:
+                crisis.chain_triggered = True
+                if "cabin" not in self.crises: self.spawn_crisis(preferred_station="cabin")
+                else: self.stats.rating = max(0.0, self.stats.rating - 6.0)
+                self.push_chat("机舱警报", "system", "🔥 引擎持续起火，客舱连锁危机爆发！")
+                self.log_event("chain_crisis", "系统", "引擎危机引发客舱连锁危机")
+            if crisis.chain_triggered: turbulence += .20
+        self.stats.turbulence = max(0.0, min(1.0, turbulence))
+
+        # 5. 活跃危机持续扣血
         for station, crisis in list(self.crises.items()):
             dmg = crisis.severity * dt
             if station in ("engine_top", "engine_bottom"):
@@ -293,7 +306,7 @@ class GameRoom:
             elif station == "cabin":
                 self.stats.rating = max(0.0, self.stats.rating - dmg)
 
-        # 5. 胜负判定
+        # 6. 胜负判定
         if self.stats.hull <= 0.0:
             return self._end_match(False, "双发报废、胶带崩裂，机身空中解体")
         if self.stats.altitude <= 0.0:
