@@ -16,7 +16,14 @@
 | `backend/review` | 后端审查（Antigravity） | **只读**（审 diff、并发/超时/AI 幻觉防护/安全，输出三级审查意见） | 全部源码 |
 | `backend/verify` | 后端独立验收（Antigravity） | **只读**（实跑 `pytest -v` + 至少 2 条变异验证，不采信自述） | 全部源码 |
 
-## 2. 技术红线
+## 2. 三大基础决策技能（`.agents/skills/`）
+
+所有总控、审查与验收 Agent 在做方案决策、需求拆解和验收前，优先调用项目内 3 个核心技能：
+- `/design-principles`（`.agents/skills/design-principles/SKILL.md`）：遇到分叉时的取舍铁律
+- `/project-goals`（`.agents/skills/project-goals/SKILL.md`）：整机与各子系统的可验证过线标准
+- `/empirical-research`（`.agents/skills/empirical-research/SKILL.md`）：新想法/模型选型先小样本实测再派给 `dev`
+
+## 3. 技术红线
 
 1. **快慢脑绝不耦合**：`app/engine.py`（15Hz 快脑）严禁直接等待 LLM HTTP 请求；所有 AI 调用留在 `app/ai_brain.py` 异步任务中，且必须有超时与内置喜剧回退。
 2. **契约先行**：若需要修改 WebSocket 消息格式（`DESIGN.md` 第 3 节），必须由 `backend/control` 与 `frontend/control` 协商定稿后再分别派发给 `dev`。
