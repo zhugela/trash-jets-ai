@@ -208,6 +208,9 @@ async def room_ws(websocket: WebSocket, room_code: str, name: str = "倒霉机�
                 await manager.broadcast(room.room_code)
             elif msg_type == "chat":
                 await manager.handle_chat(room, player.id, str(data.get("text", "")))
+            elif msg_type == "select_role":
+                if room.set_player_role(player.id, str(data.get("role", ""))):
+                    await manager.broadcast(room.room_code)
     except WebSocketDisconnect:
         pass
     finally:

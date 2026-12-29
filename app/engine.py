@@ -16,6 +16,7 @@ from app.models import (
     ChatMessage,
     CrisisState,
     DroppedItem,
+    DirectorEventState,
     EventLogItem,
     PlaneStats,
     PlayerState,
@@ -88,6 +89,9 @@ class GameRoom:
     chat: list[ChatMessage] = field(default_factory=list)
     event_log: list[EventLogItem] = field(default_factory=list)
     dropped_items: list[DroppedItem] = field(default_factory=list)
+    active_event: DirectorEventState | None = None
+    next_event_at: float = 0.0
+    _event_index: int = 0
     started_at: float = 0.0
     elapsed_sec: float = 0.0
     next_crisis_at: float = 0.0
@@ -137,6 +141,9 @@ class GameRoom:
         self.crises.clear()
         self.event_log.clear()
         self.dropped_items.clear()
+        self.active_event = None
+        self.next_event_at = random.uniform(30.0, 40.0)
+        self._event_index = 0
         self.blackbox_report = None
         self.end_reason = ""
         self.survived = False
@@ -186,6 +193,12 @@ class GameRoom:
         player.interacting = interacting
         if drop and player.carrying:
             self._drop_or_pass(player)
+
+    def set_player_role(self, player_id: str, role: str) -> bool:
+        if role not in ("captain", "mechanic", "attendant", "intern") or player_id not in self.players:
+            return False
+        self.players[player_id].role = role
+        return True
 
     def assign_ai_target(self, station: StationId | None, speech: str) -> None:
         ai = self.players.get(AI_TEAMMATE_ID)
@@ -260,6 +273,18 @@ class GameRoom:
         self.elapsed_sec += dt
         now = time.time()
 
+        if self.active_event:
+            self.active_event.remaining_sec -= dt
+            if self.active_event.remaining_sec <= 0:
+                self.active_event = None
+                self.next_event_at = self.elapsed_sec + random.uniform(30.0, 40.0)
+        if not self.active_event and self.elapsed_sec >= self.next_event_at:
+            defs = [("captain_toilet", "机长去上厕所了", "驾驶舱没人扶高度要掉！", 12.0), ("luggage_burst", "行李架炸了", "客舱过道临时减速！", 12.0), ("mystery_inspector", "民航暗访抽查", "修危机可获得额外奖励！", 15.0)]
+            eid, title, desc, duration = defs[self._event_index % 3]; self._event_index += 1
+            self.active_event = DirectorEventState(eid, title, desc, duration)
+            self.push_chat("AI导演", "system", f"🎬 {title}：{desc}")
+            self.log_event("director_event", "AI导演", title)
+
         # 1. 定时刷出危机（最后 35 秒频率加快，制造高潮）
         if self.elapsed_sec >= self.next_crisis_at:
             humans = max(1, self.human_count())
@@ -279,6 +304,8 @@ class GameRoom:
         min_x, max_x, min_y, max_y = CABIN_BOUNDS
         for player in self.players.values():
             speed = 165.0 if player.is_ai else 210.0
+            if self.active_event and self.active_event.id == "luggage_burst" and player.x <= 340.0:
+                speed *= 0.55
             player.x = max(min_x, min(max_x, player.x + player.vx * speed * dt))
             player.y = max(min_y, min(max_y, player.y + player.vy * speed * dt))
 
@@ -293,6 +320,8 @@ class GameRoom:
                     rate = 24.0 if player.is_ai else 38.0
                     if player.carrying and station in ITEMS[player.carrying].target_stations:
                         rate *= 1.8
+                    role_bonus = {"captain": ("cockpit",), "mechanic": ("engine_top", "engine_bottom"), "attendant": ("cabin",), "intern": ("cockpit", "engine_top", "engine_bottom", "cabin")}
+                    if station in role_bonus[player.role]: rate *= 1.15 if player.role != "intern" else 1.05
                     crisis.progress = min(100.0, crisis.progress + rate * dt)
                     player.work_ticks += 1
                     if crisis.progress >= 100.0:
@@ -302,6 +331,11 @@ class GameRoom:
                     player.work_ticks += 1
 
         self._resolve_collisions()
+
+        if self.active_event and self.active_event.id == "captain_toilet":
+            cockpit_help = any(p.interacting and self._nearest_station_in_range(p) == "cockpit" for p in self.players.values())
+            if not cockpit_help:
+                self.stats.altitude = max(0.0, self.stats.altitude - 2.5 * dt)
 
         # 4. 连锁危机与颠簸度
         turbulence = 0.0
@@ -436,6 +470,9 @@ class GameRoom:
         if not crisis:
             return
         player.fixes_done += 1
+        if self.active_event and self.active_event.id == "mystery_inspector":
+            self.stats.rating = min(100.0, self.stats.rating + 8.0)
+            self.stats.hull = min(100.0, self.stats.hull + 5.0)
         if station in ("engine_top", "engine_bottom"):
             self.stats.hull = min(100.0, self.stats.hull + 6.0)
         elif station == "cockpit":
@@ -476,6 +513,7 @@ class GameRoom:
             "players": [p.to_dict(now) for p in self.players.values()],
             "crises": [c.to_dict() for c in self.crises.values()],
             "dropped_items": [d.to_dict() for d in self.dropped_items],
+            "active_event": self.active_event.to_dict() if self.active_event else None,
             "chat": [m.to_dict() for m in self.chat[-16:]],
             "survived": self.survived,
             "end_reason": self.end_reason,

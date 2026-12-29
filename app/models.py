@@ -5,6 +5,17 @@ from typing import Any, Literal
 
 StationId = Literal["cockpit", "engine_top", "engine_bottom", "cabin"]
 ItemType = Literal["extinguisher", "duct_tape", "snack_box"]
+RoleId = Literal["captain", "mechanic", "attendant", "intern"]
+DirectorEventId = Literal["captain_toilet", "luggage_burst", "mystery_inspector"]
+
+@dataclass
+class DirectorEventState:
+    id: DirectorEventId
+    title: str
+    desc: str
+    remaining_sec: float
+    def to_dict(self) -> dict[str, Any]:
+        return {"id": self.id, "title": self.title, "desc": self.desc, "remaining_sec": round(max(0.0, self.remaining_sec), 1)}
 
 @dataclass
 class DroppedItem:
@@ -70,6 +81,7 @@ class PlayerState:
     interacting: bool = False
     bump_drops: int = 0
     bump_cooldown_until: float = 0.0
+    role: RoleId = "attendant"
     carrying: ItemType | None = None
     ai_target: StationId | None = None
     fixes_done: int = 0
@@ -89,6 +101,7 @@ class PlayerState:
             "is_ai": self.is_ai,
             "interacting": self.interacting,
             "carrying": self.carrying,
+            "role": self.role,
             "ai_target": self.ai_target,
             "fixes_done": self.fixes_done,
             "speech": self.speech if now < self.speech_until else "",
