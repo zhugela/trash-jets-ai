@@ -90,9 +90,9 @@ class RoomManager:
         cabin_crisis = room.crises.get("cabin")
 
         if cabin_crisis and not is_ai_cmd:
-            asyncio.create_task(self._run_passenger_persuasion(room, player_id, player.name, clean, cabin_crisis))
+            self._spawn_room_task(room.room_code, self._run_passenger_persuasion(room, player_id, player.name, clean, cabin_crisis))
         elif room.enable_ai_teammate:
-            asyncio.create_task(self._run_teammate_command(room, player.name, clean))
+            self._spawn_room_task(room.room_code, self._run_teammate_command(room, player.name, clean))
 
     async def _run_passenger_persuasion(
         self, room: GameRoom, player_id: str, player_name: str, text: str, crisis: Any
