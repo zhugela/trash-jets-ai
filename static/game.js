@@ -82,7 +82,10 @@
     ws.send(JSON.stringify({ type: "start", enable_ai_teammate: $("aiToggle").checked }));
   }
 
-  $("startBtn").addEventListener("click", startMatch);`n  document.querySelectorAll("[data-role]").forEach(b=>b.addEventListener("click",()=>{ ws?.send(JSON.stringify({type:"select_role",role:b.dataset.role})); document.querySelectorAll("[data-role]").forEach(x=>x.classList.toggle("active",x===b)); }));`n  document.querySelectorAll(".touch-controls [data-key]").forEach(b=>{ const set=(v,e)=>{e.preventDefault(); keys[b.dataset.key]=v; pushInput();}; b.addEventListener("pointerdown",e=>set(true,e)); ["pointerup","pointercancel","pointerleave"].forEach(t=>b.addEventListener(t,e=>set(false,e))); });`n  document.querySelectorAll(".touch-controls [data-action]").forEach(b=>{ const set=(v,e)=>{e.preventDefault(); keys[b.dataset.action==="drop"?"drop":"interact"]=v; pushInput();}; b.addEventListener("pointerdown",e=>set(true,e)); ["pointerup","pointercancel","pointerleave"].forEach(t=>b.addEventListener(t,e=>set(false,e))); });
+  $("startBtn").addEventListener("click", startMatch);
+  document.querySelectorAll("[data-role]").forEach(b=>b.addEventListener("click",()=>{ ws?.send(JSON.stringify({type:"select_role",role:b.dataset.role})); document.querySelectorAll("[data-role]").forEach(x=>x.classList.toggle("active",x===b)); }));
+  document.querySelectorAll(".touch-controls [data-key]").forEach(b=>{ const set=(v,e)=>{e.preventDefault(); keys[b.dataset.key]=v; pushInput();}; b.addEventListener("pointerdown",e=>set(true,e)); ["pointerup","pointercancel","pointerleave"].forEach(t=>b.addEventListener(t,e=>set(false,e))); });
+  document.querySelectorAll(".touch-controls [data-action]").forEach(b=>{ const set=(v,e)=>{e.preventDefault(); keys[b.dataset.action==="drop"?"drop":"interact"]=v; pushInput();}; b.addEventListener("pointerdown",e=>set(true,e)); ["pointerup","pointercancel","pointerleave"].forEach(t=>b.addEventListener(t,e=>set(false,e))); });
   $("restartBtn").addEventListener("click", startMatch);
   $("closeReportBtn").addEventListener("click", () => ($("reportModal").style.display = "none"));
   $("exportReportBtn").addEventListener("click", exportReportPng);
@@ -169,7 +172,10 @@
       $("lobbyPlayersText").textContent = `当前已登机玩家（${st.players.filter((p) => !p.is_ai).length}人）：${names}`;
     }
 
-    const ev = st.active_event; const eb=$("eventBanner"); if (ev) { eb.hidden=false; eb.textContent=`⚠️ ${ev.title || "突发事件"} · ${ev.description || "全员注意"} · ${Math.ceil(ev.remaining || 0)}s`; } else eb.hidden=true;`n    const roster=$("playerRoster"); roster.innerHTML=(st.players||[]).map((p,i)=>`<span><i style="background:hsl(${i*45} 80% 55%)"></i>${escapeHtml(p.name)} · ${escapeHtml(p.role || "待定/乘务员")}</span>`).join("");`n`n    // 危机栏
+    const ev = st.active_event; const eb=$("eventBanner"); if (ev) { eb.hidden=false; eb.textContent=`⚠️ ${ev.title || "突发事件"} · ${ev.description || "全员注意"} · ${Math.ceil(ev.remaining || 0)}s`; } else eb.hidden=true;
+    const roster=$("playerRoster"); roster.innerHTML=(st.players||[]).map((p,i)=>`<span><i style="background:hsl(${i*45} 80% 55%)"></i>${escapeHtml(p.name)} · ${escapeHtml(p.role || "待定/乘务员")}</span>`).join("");
+
+    // 危机栏
     const strip = $("crisisStrip");
     if (!st.crises.length) {
       strip.innerHTML = `<span class="dim">✨ 当前机舱暂时平安，抓紧喘口气（或去驾驶舱稳高度）…</span>`;
@@ -404,6 +410,7 @@
   }
   requestAnimationFrame(draw);
 })();
+
 
 
 
