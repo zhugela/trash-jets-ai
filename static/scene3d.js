@@ -1,4 +1,4 @@
-import * as THREE from "three";
+﻿import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 const host = document.querySelector(".canvas-wrap");
@@ -31,9 +31,4 @@ function resize(){ const w=host.clientWidth, h=host.clientHeight; renderer.setSi
 addEventListener("resize",resize); resize();
 let turbulence = 0; window.update3DState = (st) => { const n = st?.crises?.length || 0; turbulence = Math.min(1, st?.stats?.turbulence ?? n * .28); };
 function animate(){ requestAnimationFrame(animate); engine.rotation.y += .002; clouds.forEach(c=>{c.position.z+=.12;if(c.position.z>10)c.position.z=-24;}); const t=performance.now()/180; cabinRig.rotation.z += ((Math.sin(t*2)*.025*turbulence)-cabinRig.rotation.z)*.12; cabinRig.rotation.x += ((Math.cos(t*1.7)*.018*turbulence)-cabinRig.rotation.x)*.12; cabinRig.position.y=Math.sin(t*2.4)*.08*turbulence; bubbleSprite.material.opacity=Math.max(0,Math.min(1,(bubbleUntil-performance.now())/500)); bubbleSprite.visible=bubbleUntil>performance.now(); renderer.render(scene,camera); } animate();
-
-
-
-
-
 

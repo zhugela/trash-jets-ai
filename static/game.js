@@ -1,4 +1,4 @@
-(() => {
+﻿(() => {
   const $ = (id) => document.getElementById(id);
 
   let ws = null;
@@ -240,8 +240,8 @@
     const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d");
     const lines = ["民航总局 · 黑匣子甩锅报告", $("reportTitle").textContent, `玩家：${latestState?.players?.map((p) => p.name).filter(Boolean).join("、") || "本局机组"}`, `事件：${latestState?.active_event?.title || "无突发事件"}`, $("reportSummary").textContent, "", "搞笑称号榜"];
     const awards = Array.from(document.querySelectorAll("#reportAwards .award-card")).map((e) => e.innerText);
-    const highlights = Array.from(document.querySelectorAll("#reportHighlights li")).map((e) => "• " + e.innerText);
-    const all = lines.concat(awards, ["", "奇葩乘客 / 高光时刻"], highlights, ["", "糊弄航空 TrashJets AI · 6~8 人开黑战报"]);
+    const highlights = Array.from(document.querySelectorAll("#reportHighlights li")).map((e) => "• " + e.innerText);`n    const chat = Array.isArray(latestState?.chat) ? latestState.chat : [];`n    const eventLines = chat.slice(-3).map((m) => {`n      const stamp = Number.isFinite(Number(m.ts)) ? new Date(Number(m.ts) * 1000).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "--:--:--";`n      return `[${stamp}] ${m.sender || "广播"}：${m.text || ""}`;`n    });
+    const all = lines.concat(awards, ["", "黑匣子事件时间线"], eventLines, ["", "奇葩乘客 / 高光时刻"], highlights, ["", "糊弄航空 TrashJets AI · 6~8 人开黑战报"]);
     canvas.width = 720; canvas.height = Math.max(500, 90 + all.length * 34); ctx.fillStyle = "#101827"; ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#f8d477"; ctx.font = "bold 28px sans-serif"; ctx.fillText(all[0], 36, 52); ctx.font = "18px sans-serif"; ctx.fillStyle = "#e5e7eb";
     all.slice(1).forEach((line, i) => { const y = 94 + i * 34; ctx.fillText(String(line).slice(0, 80), 36, y); });
@@ -422,25 +422,4 @@
   }
   requestAnimationFrame(draw);
 })();
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
