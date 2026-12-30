@@ -238,7 +238,7 @@
 
   function exportReportPng() {
     const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d");
-    const lines = ["民航总局 · 黑匣子甩锅报告", $("reportTitle").textContent, $("reportSummary").textContent, "", "搞笑称号榜"];
+    const lines = ["民航总局 · 黑匣子甩锅报告", $("reportTitle").textContent, `玩家：${latestState?.players?.map((p) => p.name).filter(Boolean).join("、") || "本局机组"}`, `事件：${latestState?.active_event?.title || "无突发事件"}`, $("reportSummary").textContent, "", "搞笑称号榜"];
     const awards = Array.from(document.querySelectorAll("#reportAwards .award-card")).map((e) => e.innerText);
     const highlights = Array.from(document.querySelectorAll("#reportHighlights li")).map((e) => "• " + e.innerText);
     const all = lines.concat(awards, ["", "奇葩乘客 / 高光时刻"], highlights, ["", "糊弄航空 TrashJets AI · 6~8 人开黑战报"]);
@@ -246,6 +246,7 @@
     ctx.fillStyle = "#f8d477"; ctx.font = "bold 28px sans-serif"; ctx.fillText(all[0], 36, 52); ctx.font = "18px sans-serif"; ctx.fillStyle = "#e5e7eb";
     all.slice(1).forEach((line, i) => { const y = 94 + i * 34; ctx.fillText(String(line).slice(0, 80), 36, y); });
     const a = document.createElement("a"); a.download = `trashjets-blackbox-${$("roomCodeDisplay").textContent || "report"}.png`; a.href = canvas.toDataURL("image/png"); a.click();
+    $("exportReportBtn").textContent = "已生成 PNG"; setTimeout(() => ($("exportReportBtn").textContent = "📸 一键保存甩锅长图"), 1800);
   }
   function escapeHtml(str) {
     return String(str).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
