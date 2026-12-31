@@ -250,3 +250,5 @@
 - **评分/路由**：`7/10(范围2、契约0、逻辑2、验证2、风险1)→L2→Codex 6.3 Astra xhigh`；串行 `frontend/dev→frontend/review→frontend/verify→现有 PR #3`。
 - **后端冻结要求**：只读现有消息字段和事件语义。发现契约缺口时停在报告中，不自行扩展协议。
 - **状态**：任务书已登记，准备派发 `frontend/dev`。上一批 PR #3 保持 OPEN。
+- **派发回执**：`operationId: 1798743878562-33865de0d48f424ba53dc01dd06cf128`，`sessionId: b8711cdf-ec6c-4b40-93cf-312e0cdce625`，worktree `frontend-dev`。
+- **派发理由**：单模块 3D/Canvas 视觉状态联动，协议冻结且可验证，按 L2 使用 Codex xhigh，再交独立 review/verify。
