@@ -105,6 +105,11 @@ function initializeCabin3d() {
   };
   const stationMeshes = new Map();
 
+  const stationSign = (id, station) => {
+    if (station?.name) return `${String(station.name).slice(0, 12)} // ${id.toUpperCase()}`;
+    return id === "engine_top" ? "ENGINE // TOP" : id === "engine_bottom" ? "ENGINE // LOW" : id.toUpperCase();
+  };
+
   function labelTexture(text, color = "#91ff72", bg = "rgba(4,16,12,.92)") {
     try {
       const canvas = document.createElement("canvas");
@@ -151,6 +156,14 @@ function initializeCabin3d() {
     if (old && old !== next) old.dispose();
   }
 
+  function markerRing(radius, material) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.07, 8, 36), material);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.52;
+    ring.renderOrder = 2;
+    return ring;
+  }
+
   for (const [id, position] of Object.entries(stationPos)) {
     const group = new THREE.Group();
     group.position.set(...position);
@@ -158,12 +171,40 @@ function initializeCabin3d() {
     box([2.2, 0.55, 1.5], id === "cockpit" ? trimMat : greenMat, [0, 0.15, 0], group);
     box([1.55, 0.75, 0.85], darkMat, [0, 0.72, 0], group);
     const sign = sprite(
-      id === "engine_top" ? "ENGINE // TOP" : id === "engine_bottom" ? "ENGINE // LOW" : id.toUpperCase(),
+      stationSign(id),
       [2.5, 0.42, 1],
     );
     sign.position.set(0, 1.55, 0);
     group.add(sign);
-    stationMeshes.set(id, { group, sign, fire: null, bar: null, barText: "", barColor: "" });
+    const standbyRing = markerRing(
+      1.22,
+      new THREE.MeshBasicMaterial({ color: 0x58d4ff, transparent: true, opacity: 0.3, depthTest: false, depthWrite: false }),
+    );
+    group.add(standbyRing);
+    const focusRing = markerRing(
+      1.48,
+      new THREE.MeshBasicMaterial({ color: 0xff695e, transparent: true, opacity: 0.82, depthTest: false, depthWrite: false }),
+    );
+    focusRing.visible = false;
+    group.add(focusRing);
+    const focusLabel = sprite("⚠ FOCUS // ALERT", [2.05, 0.34, 1], "#ff695e", "rgba(52,10,8,.9)");
+    focusLabel.position.set(0, 2.65, 0);
+    focusLabel.visible = false;
+    group.add(focusLabel);
+    stationMeshes.set(id, {
+      group,
+      sign,
+      standbyRing,
+      focusRing,
+      focusLabel,
+      fire: null,
+      bar: null,
+      barText: "",
+      barColor: "",
+      stationName: "",
+      active: false,
+      pulsePhase: Math.random() * Math.PI * 2,
+    });
   }
 
   const playerMeshes = new Map();
@@ -188,9 +229,20 @@ function initializeCabin3d() {
     return [((Number(x) || 400) - 400) / 38, 0, ((Number(y) || 220) - 220) / 30];
   }
 
-  function syncStation(id, crisis) {
+  function syncStation(id, crisis, station) {
     const item = stationMeshes.get(id);
     if (!item) return;
+    const stationId = String(station?.id || id);
+    const signText = stationSign(stationId, station);
+    if (signText !== item.stationName) {
+      replaceSpriteTexture(item.sign, signText, "#91ff72");
+      item.stationName = signText;
+    }
+    const active = Boolean(crisis);
+    item.active = active;
+    item.standbyRing.visible = !active;
+    item.focusRing.visible = active;
+    item.focusLabel.visible = active;
     if (crisis && !item.fire) {
       item.fire = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.85, 7), fireMat);
       item.fire.position.set(0, 1.65, 0);
@@ -202,7 +254,7 @@ function initializeCabin3d() {
       item.barText = "REPAIR 0%";
       item.barColor = "#ff695e";
     }
-    if (!crisis && item.fire) {
+    if (!active && item.fire) {
       item.group.remove(item.fire);
       item.fire.geometry.dispose();
       item.fire = null;
@@ -212,7 +264,7 @@ function initializeCabin3d() {
       item.barText = "";
       item.barColor = "";
     }
-    if (crisis && item.bar) {
+    if (active && item.bar) {
       const progress = Math.round(Number(crisis.progress) || 0);
       const text = `REPAIR ${progress}%`;
       const color = progress > 65 ? "#91ff72" : "#ff695e";
@@ -263,8 +315,17 @@ function initializeCabin3d() {
 
   window.update3DState = (state) => {
     currentState = state;
-    const active = new Map((Array.isArray(state?.crises) ? state.crises : []).map((crisis) => [crisis.station, crisis]));
-    Object.keys(stationPos).forEach((id) => syncStation(id, active.get(id)));
+    const active = new Map(
+      (Array.isArray(state?.crises) ? state.crises : [])
+        .filter((crisis) => crisis && crisis.station != null)
+        .map((crisis) => [String(crisis.station), crisis]),
+    );
+    const stations = new Map(
+      (Array.isArray(state?.stations) ? state.stations : [])
+        .filter((station) => station && station.id != null)
+        .map((station) => [String(station.id), station]),
+    );
+    Object.keys(stationPos).forEach((id) => syncStation(id, active.get(id), stations.get(id)));
     const seen = new Set();
     (Array.isArray(state?.players) ? state.players : []).forEach((player) => {
       seen.add(player.id);
@@ -314,7 +375,17 @@ function initializeCabin3d() {
     cabin.rotation.z += (wobble - cabin.rotation.z) * 0.08;
     cabin.rotation.x += (Math.cos(time / 230) * 0.012 * turbulence - cabin.rotation.x) * 0.08;
     redLight.intensity = (currentState?.crises?.length || 0) ? 1.8 + Math.sin(time / 90) * 0.7 : 0;
-    for (const item of stationMeshes.values()) if (item.fire) item.fire.rotation.y += 0.08;
+    for (const item of stationMeshes.values()) {
+      if (item.fire) item.fire.rotation.y += 0.08;
+      const wave = (Math.sin(time / 125 + item.pulsePhase) + 1) / 2;
+      if (item.active) {
+        item.focusRing.scale.setScalar(1 + wave * 0.14);
+        item.focusRing.material.opacity = 0.42 + wave * 0.42;
+        item.focusLabel.material.opacity = 0.72 + wave * 0.28;
+      } else {
+        item.standbyRing.material.opacity = 0.2 + wave * 0.12;
+      }
+    }
     if (bubbleSprite) {
       const remaining = bubbleUntil - performance.now();
       bubbleSprite.visible = remaining > 0;

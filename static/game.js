@@ -639,6 +639,8 @@
       // 画 4 个交互工位
       for (const st of (Array.isArray(latestState.stations) ? latestState.stations : [])) {
         const crisis = crisisMap[st.id];
+        const progress = crisis ? crisisProgress(crisis.progress) : 0;
+        const pulse = (Math.sin(now / 135 + Number(st.x || 0) / 100) + 1) / 2;
         ctx.save();
         ctx.beginPath();
         ctx.arc(st.x, st.y, st.radius * 0.72, 0, Math.PI * 2);
@@ -647,6 +649,17 @@
         ctx.lineWidth = crisis ? 3 : 2;
         ctx.strokeStyle = crisis ? "#fb7185" : "#475569";
         ctx.stroke();
+
+        // 工位待机环 / 危机聚焦环，始终留在主屏内部，不遮挡 HUD 或触控层
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, st.radius * 0.88 + (crisis ? pulse * 5 : 0), 0, Math.PI * 2);
+        ctx.setLineDash(crisis ? [10, 6] : [3, 7]);
+        ctx.lineWidth = crisis ? 2.5 : 1.5;
+        ctx.strokeStyle = crisis
+          ? `rgba(255, 105, 94, ${0.52 + pulse * 0.38})`
+          : "rgba(88, 212, 255, 0.32)";
+        ctx.stroke();
+        ctx.setLineDash([]);
 
         // 工位文字
         ctx.fillStyle = "#f8fafc";
@@ -659,16 +672,20 @@
 
         // 危机火焰/感叹号 & 维修进度条
         if (crisis) {
-          const pulse = Math.sin(now / 120) * 4;
+          const bob = (pulse - 0.5) * 8;
           ctx.fillStyle = "#f97316";
           ctx.font = "bold 20px sans-serif";
-          ctx.fillText(st.id === "cabin" ? "🤬" : (st.id === "cockpit" ? "⚡" : "🔥"), st.x, st.y - 30 + pulse);
+          ctx.fillText(st.id === "cabin" ? "🤬" : (st.id === "cockpit" ? "⚡" : "🔥"), st.x, st.y - 30 + bob);
+
+          ctx.fillStyle = "#ffb3a9";
+          ctx.font = "bold 9px monospace";
+          ctx.fillText("FOCUS // ALERT", st.x, st.y + st.radius * 0.88 + bob);
 
           // 进度条
           ctx.fillStyle = "#0f172a";
           ctx.fillRect(st.x - 36, st.y + 24, 72, 8);
           ctx.fillStyle = "#34d399";
-          ctx.fillRect(st.x - 36, st.y + 24, 72 * (crisis.progress / 100), 8);
+          ctx.fillRect(st.x - 36, st.y + 24, 72 * (progress / 100), 8);
         }
         ctx.restore();
       }
