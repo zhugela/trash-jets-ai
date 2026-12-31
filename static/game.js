@@ -1,4 +1,4 @@
-﻿(() => {
+(() => {
   const $ = (id) => document.getElementById(id);
 
   let ws = null;
@@ -8,11 +8,16 @@
   let lastChatHash = "";
   let reportShownForMatch = false;
   let reportDismissedForMatch = false;
+  const DIFFICULTIES = new Set(["chill", "normal", "chaos"]);
   let selectedDifficulty = "normal";
+  let lastPhase = "";
+  let crisisAlertIds = new Set();
+  let lastCrisisAlertAt = -Infinity;
   let lanOrigin = window.location.origin;
   $("lanHint").textContent = "当前地址";
   $("canvasStatus").classList.add("canvas-status");
   let reconnectAttempts = 0; let reconnectTimer = null; let intentionalClose = false;
+  let connectionSerial = 0;
 
   const keys = { w: false, a: false, s: false, d: false, interact: false, drop: false };
   const clouds = Array.from({ length: 12 }, () => ({
@@ -24,7 +29,17 @@
 
   fetch("/api/health").then(r=>r.ok?r.json():{}).then(()=>{}).catch(()=>{});
   $("copyLanBtn").addEventListener("click",async()=>{const u=`${lanOrigin}/?room=${encodeURIComponent(roomCode)}`;try{await navigator.clipboard.writeText(u);$("lanHint").textContent="已复制";}catch(_){prompt("局域网链接",u);}});
-  document.querySelectorAll("[data-difficulty]").forEach(b=>b.addEventListener("click",()=>{selectedDifficulty=b.dataset.difficulty;document.querySelectorAll("[data-difficulty]").forEach(x=>x.classList.toggle("active",x===b));}));
+  function normalizeDifficulty(value) {
+    const difficulty = String(value || "").toLowerCase();
+    return DIFFICULTIES.has(difficulty) ? difficulty : "normal";
+  }
+  function setDifficulty(value) {
+    selectedDifficulty = normalizeDifficulty(value);
+    document.querySelectorAll("[data-difficulty]").forEach((button) => {
+      button.classList.toggle("active", button.dataset.difficulty === selectedDifficulty);
+    });
+  }
+  document.querySelectorAll("[data-difficulty]").forEach((b) => b.addEventListener("click", () => setDifficulty(b.dataset.difficulty)));
   $("copyGroupBtn").addEventListener("click",async()=>{const u=`${lanOrigin}/?room=${encodeURIComponent(roomCode)}`;const t=`✈️【糊弄航空 996 航班急招临时工】房号 ${roomCode}，6~8 人 3D 联机边修飞机边甩锅！点链接直接登机：${u}`;try{await navigator.clipboard.writeText(t);$("copyGroupBtn").textContent="已复制";setTimeout(()=>$("copyGroupBtn").textContent="📋 复制群聊开黑文案",1800);}catch(_){prompt("群聊文案",t);}});
   // 预填 URL 上的 room 参数，支持复制链接直接进同一个房间
   const params = new URLSearchParams(window.location.search);
@@ -40,46 +55,111 @@
     })
     .catch(() => {});
 
-  async function joinRoom(isReconnect = false) {
+  function setConnectionStatus(label, showReconnect = false) {
+    $("networkStatus").textContent = label;
+    $("reconnectBtn").style.display = showReconnect ? "inline-block" : "none";
+  }
+
+  function scheduleReconnect() {
+    if (intentionalClose || !roomCode || reconnectTimer) return;
+    reconnectAttempts += 1;
+    const delay = Math.min(10000, 1000 * Math.pow(2, Math.min(reconnectAttempts - 1, 3)));
+    setConnectionStatus(`重连中… ${reconnectAttempts}`, true);
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      joinRoom();
+    }, delay);
+  }
+
+  function resetMatchView() {
+    reportShownForMatch = false;
+    reportDismissedForMatch = false;
+    $("reportModal").style.display = "none";
+    $("reportFailure").hidden = true;
+  }
+
+  async function joinRoom() {
     const name = ($("playerNameInput").value || "倒霉机长").trim();
-    if (isReconnect && !roomCode) return;
     let code = roomCode || ($("roomCodeInput").value || "").trim().toUpperCase();
-    if (!code) {
-      const res = await fetch("/api/rooms", { method: "POST" });
-      const data = await res.json();
-      code = data.room_code;
+    try {
+      if (!code) {
+        const res = await fetch("/api/rooms", { method: "POST" });
+        if (!res.ok) throw new Error(`room create failed: ${res.status}`);
+        const data = await res.json();
+        code = String(data.room_code || "").trim().toUpperCase();
+        if (!code) throw new Error("room code missing");
+      }
+    } catch (_) {
+      setConnectionStatus("无法创建房间", true);
+      scheduleReconnect();
+      return;
     }
     roomCode = code;
+    intentionalClose = false;
+    if (ws && ws.readyState < 2) {
+      intentionalClose = true;
+      ws.close();
+    }
+    intentionalClose = false;
     const proto = window.location.protocol === "https:" ? "wss" : "ws";
-    ws = new WebSocket(`${proto}://${window.location.host}/ws/${encodeURIComponent(code)}?name=${encodeURIComponent(name)}`);
+    const socket = new WebSocket(`${proto}://${window.location.host}/ws/${encodeURIComponent(code)}?name=${encodeURIComponent(name)}`);
+    ws = socket;
+    const serial = ++connectionSerial;
+    setConnectionStatus("连接中…");
 
-    ws.onmessage = (ev) => {
-      const msg = JSON.parse(ev.data);
+    socket.onopen = () => {
+      if (ws !== socket || serial !== connectionSerial) return;
+      setConnectionStatus("在线");
+    };
+
+    socket.onmessage = (ev) => {
+      if (ws !== socket || serial !== connectionSerial) return;
+      let msg;
+      try { msg = JSON.parse(ev.data); } catch (_) { return; }
       if (msg.type === "welcome") {
         myId = msg.player_id;
         roomCode = msg.room_code;
+        lastChatHash = "";
         $("joinView").style.display = "none";
         $("gameView").style.display = "grid";
         $("roomCodeDisplay").textContent = `房间 ${roomCode}`;
         $("copyLinkBtn").style.display = "inline-block";
-        window.history.replaceState({}, "", `/?room=${encodeURIComponent(roomCode)}`); reconnectAttempts=0; $("networkStatus").textContent="在线"; $("reconnectBtn").style.display="none";
+        window.history.replaceState({}, "", `/?room=${encodeURIComponent(roomCode)}`);
+        reconnectAttempts = 0;
+        setConnectionStatus("在线");
+      } else if (msg.type === "error") {
+        intentionalClose = true;
+        setConnectionStatus(msg.message || "连接被拒绝", false);
+        socket.close();
       } else if (msg.type === "state") {
-        latestState = msg;
-        if (msg.phase === "playing" || msg.phase === "lobby") {
-          reportDismissedForMatch = false;
-          reportShownForMatch = false;
+        const phase = msg.phase || "";
+        if ((phase === "playing" && lastPhase !== "playing") || (phase === "lobby" && lastPhase === "ended")) resetMatchView();
+        if (phase !== "playing") {
+          crisisAlertIds.clear();
+          lastCrisisAlertAt = -Infinity;
         }
+        if (msg.difficulty) setDifficulty(msg.difficulty);
+        lastPhase = phase;
+        latestState = msg;
         syncHUD(msg);
       }
     };
 
-    ws.onclose = () => {
-      $("roomCodeDisplay").textContent = "连接已断开（刷新重连）";
+    socket.onerror = () => {
+      if (ws === socket) setConnectionStatus("连接异常", true);
+    };
+
+    socket.onclose = () => {
+      if (ws !== socket || serial !== connectionSerial) return;
+      ws = null;
+      resetKeys(false);
+      $("roomCodeDisplay").textContent = `房间 ${roomCode} · 连接已断开`;
+      if (!intentionalClose) scheduleReconnect();
     };
   }
 
   $("joinBtn").addEventListener("click", () => joinRoom());
-  $("reconnectBtn").addEventListener("click",()=>{clearTimeout(reconnectTimer); joinRoom(true);});
+  $("reconnectBtn").addEventListener("click",()=>{clearTimeout(reconnectTimer); reconnectTimer=null; reconnectAttempts=0; joinRoom();});
   $("copyLinkBtn").addEventListener("click", async () => {
     const url = `${window.location.origin}/?room=${encodeURIComponent(roomCode)}`;
     try {
@@ -93,17 +173,30 @@
 
   function startMatch() {
     if (!ws || ws.readyState !== 1) return;
-    reportShownForMatch = false;
-    reportDismissedForMatch = false;
-    $("reportModal").style.display = "none";
-    $("reportFailure").hidden = true;
-    ws.send(JSON.stringify({ type: "start", enable_ai_teammate: $("aiToggle").checked, use_ai: $("aiToggle").checked, difficulty: selectedDifficulty }));
+    resetMatchView();
+    setDifficulty(selectedDifficulty);
+    resetKeys(false);
+    ws.send(JSON.stringify({ type: "start", enable_ai_teammate: $("aiToggle").checked, use_ai: $("aiToggle").checked, difficulty: normalizeDifficulty(selectedDifficulty) }));
   }
 
   $("startBtn").addEventListener("click", startMatch);
   document.querySelectorAll("[data-role]").forEach(b=>b.addEventListener("click",()=>{ ws?.send(JSON.stringify({type:"select_role",role:b.dataset.role})); document.querySelectorAll("[data-role]").forEach(x=>x.classList.toggle("active",x===b)); }));
-  document.querySelectorAll(".touch-controls [data-key]").forEach(b=>{ const set=(v,e)=>{e.preventDefault(); keys[b.dataset.key]=v; pushInput();}; b.addEventListener("pointerdown",e=>set(true,e)); ["pointerup","pointercancel","pointerleave"].forEach(t=>b.addEventListener(t,e=>set(false,e))); });
-  document.querySelectorAll(".touch-controls [data-action]").forEach(b=>{ const set=(v,e)=>{e.preventDefault(); keys[b.dataset.action==="drop"?"drop":"interact"]=v; pushInput();}; b.addEventListener("pointerdown",e=>set(true,e)); ["pointerup","pointercancel","pointerleave"].forEach(t=>b.addEventListener(t,e=>set(false,e))); });
+  function bindTouchButton(button, key) {
+    const set = (value, event) => {
+      event.preventDefault();
+      if (value && button.setPointerCapture) {
+        try { button.setPointerCapture(event.pointerId); } catch (_) {}
+      }
+      keys[key] = value;
+      pushInput();
+    };
+    button.addEventListener("pointerdown", (event) => set(true, event));
+    ["pointerup", "pointercancel", "pointerleave", "lostpointercapture"].forEach((type) => {
+      button.addEventListener(type, (event) => set(false, event));
+    });
+  }
+  document.querySelectorAll(".touch-controls [data-key]").forEach((button) => bindTouchButton(button, button.dataset.key));
+  document.querySelectorAll(".touch-controls [data-action]").forEach((button) => bindTouchButton(button, button.dataset.action === "drop" ? "drop" : "interact"));
   $("restartBtn").addEventListener("click", startMatch);
   $("closeReportBtn").addEventListener("click", () => {
     reportDismissedForMatch = true;
@@ -136,8 +229,13 @@
     return el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA");
   }
 
+  function resetKeys(send = true) {
+    Object.keys(keys).forEach((key) => { keys[key] = false; });
+    if (send) pushInput();
+  }
+
   function updateKey(e, down) {
-    if (isTyping()) return;
+    if (down && isTyping()) return;
     const k = e.key.toLowerCase();
     if (k === "w" || k === "arrowup") keys.w = down;
     else if (k === "s" || k === "arrowdown") keys.s = down;
@@ -155,6 +253,9 @@
 
   window.addEventListener("keydown", (e) => updateKey(e, true));
   window.addEventListener("keyup", (e) => updateKey(e, false));
+  window.addEventListener("blur", () => resetKeys());
+  window.addEventListener("pagehide", () => { intentionalClose = true; clearTimeout(reconnectTimer); reconnectTimer = null; resetKeys(false); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) resetKeys(); });
 
   function pushInput() {
     if (!ws || ws.readyState !== 1 || !latestState || latestState.phase !== "playing") return;
@@ -175,26 +276,54 @@
     const src = passengerAvatar(value);
     return src ? `<img class="passenger-avatar" src="${src}" alt="" aria-hidden="true" onerror="this.hidden=true">` : "";
   }
+  function updateCrisisAudio(crises, phase) {
+    if (phase !== "playing") {
+      crisisAlertIds.clear();
+      lastCrisisAlertAt = -Infinity;
+      return;
+    }
+    const activeIds = new Set((Array.isArray(crises) ? crises : []).map((crisis) => String(crisis.id || crisis.station || crisis.title || "crisis")));
+    const hasNewCrisis = [...activeIds].some((id) => !crisisAlertIds.has(id));
+    const now = performance.now();
+    if (hasNewCrisis && now - lastCrisisAlertAt >= 850) {
+      window.trashJetsSfx?.crisis?.();
+      lastCrisisAlertAt = now;
+    }
+    crisisAlertIds = activeIds;
+  }
   function syncHUD(st) {
-    window.trashJetsSfx?.unlock?.();
-    if (st.crises?.length) window.trashJetsSfx?.crisis?.();
+    const stats = st.stats || {};
+    const players = Array.isArray(st.players) ? st.players : [];
+    const activeCrises = Array.isArray(st.crises) ? st.crises : [];
+    updateCrisisAudio(activeCrises, st.phase);
     if (window.update3DState) window.update3DState(st);
-    $("hullVal").textContent = `${Math.round(st.stats.hull)}%`;
-    $("altVal").textContent = `${Math.round(st.stats.altitude)}%`;
-    $("rateVal").textContent = `${Math.round(st.stats.rating)}%`;
-    $("hullBar").style.width = `${st.stats.hull}%`;
-    $("altBar").style.width = `${st.stats.altitude}%`;
-    $("rateBar").style.width = `${st.stats.rating}%`;
+    $("hullVal").textContent = `${Math.round(Number(stats.hull) || 0)}%`;
+    $("altVal").textContent = `${Math.round(Number(stats.altitude) || 0)}%`;
+    $("rateVal").textContent = `${Math.round(Number(stats.rating) || 0)}%`;
+    $("hullBar").style.width = `${Math.max(0, Math.min(100, Number(stats.hull) || 0))}%`;
+    $("altBar").style.width = `${Math.max(0, Math.min(100, Number(stats.altitude) || 0))}%`;
+    $("rateBar").style.width = `${Math.max(0, Math.min(100, Number(stats.rating) || 0))}%`;
     $("timerVal").textContent = st.phase === "playing" ? `${Math.ceil(st.remaining_sec)}s` : (st.phase === "ended" ? "结束" : `${st.duration_sec}s`);
 
     $("lobbyOverlay").style.display = st.phase === "lobby" ? "flex" : "none";
+    $("touchControls").style.display = st.phase === "playing" ? "" : "none";
     if (st.phase === "lobby") {
-      const names = st.players.filter((p) => !p.is_ai).map((p) => p.name).join("、");
-      $("lobbyPlayersText").textContent = `当前已登机玩家（${st.players.filter((p) => !p.is_ai).length}人）：${names}`;
+      const humans = players.filter((p) => !p.is_ai);
+      const names = humans.map((p) => p.name).join("、");
+      $("lobbyPlayersText").textContent = `当前已登机玩家（${humans.length}人）：${names}`;
     }
 
-    const ev = st.active_event; const eb=$("eventBanner"); if (ev) { eb.hidden=false; eb.textContent=`⚠️ ${ev.title || "突发事件"} · ${ev.description || "全员注意"} · ${Math.ceil(ev.remaining || 0)}s`; } else eb.hidden=true;
-    const activeCrises = Array.isArray(st.crises) ? st.crises : [];
+    const ev = st.active_event;
+    const eb = $("eventBanner");
+    if (ev) {
+      const description = ev.description || ev.desc || "全员注意";
+      const remaining = ev.remaining ?? ev.remaining_sec ?? 0;
+      eb.hidden = false;
+      eb.textContent = `⚠️ ${ev.title || "突发事件"} · ${description} · ${Math.ceil(Number(remaining) || 0)}s`;
+    } else {
+      eb.hidden = true;
+      eb.textContent = "";
+    }
     const canvasStatus = $("canvasStatus");
     if (st.phase === "playing") {
       canvasStatus.textContent = activeCrises.length
@@ -205,7 +334,7 @@
       canvasStatus.textContent = st.survived ? "🎉 航班撑住了 · 黑匣子报告已出炉" : "💥 航班失控 · 查看黑匣子报告复盘";
       canvasStatus.classList.toggle("danger", !st.survived);
     }
-    const roster=$("playerRoster"); roster.innerHTML=(st.players||[]).map((p,i)=>`<span><i style="background:hsl(${i*45} 80% 55%)"></i>${escapeHtml(p.name)} · ${escapeHtml(p.role || "待定/乘务员")}</span>`).join("");
+    const roster=$("playerRoster"); roster.innerHTML=players.map((p,i)=>`<span><i style="background:hsl(${i*45} 80% 55%)"></i>${escapeHtml(p.name)} · ${escapeHtml(p.role || "待定/乘务员")}</span>`).join("");
 
     // 危机栏
     const strip = $("crisisStrip");
@@ -292,7 +421,9 @@
     const button = $("exportReportBtn");
     try {
       const canvas = document.createElement("canvas");
-      const ctx = canvas.getContext("2d");
+      canvas.width = 760;
+      canvas.height = 500;
+      let ctx = canvas.getContext("2d");
       if (!ctx) throw new Error("Canvas context unavailable");
       const lines = ["民航总局 · 黑匣子甩锅报告", $("reportTitle").textContent, `玩家：${latestState?.players?.map((p) => p.name).filter(Boolean).join("、") || "本局机组"}`, `事件：${latestState?.active_event?.title || "无突发事件"}`, $("reportSummary").textContent, "", "搞笑称号榜"];
       const awards = Array.from(document.querySelectorAll("#reportAwards .award-card")).map((e) => e.innerText);
@@ -302,23 +433,26 @@
         const stamp = Number.isFinite(Number(m.ts)) ? new Date(Number(m.ts) * 1000).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "--:--:--";
         return `[${stamp}] ${m.sender || "广播"}：${m.text || ""}`;
       });
-      ctx.font = "18px sans-serif";
       const all = lines.concat(awards, ["", "黑匣子事件时间线"], eventLines, ["", "奇葩乘客 / 高光时刻"], highlights, ["", "糊弄航空 TrashJets AI · 6~8 人开黑战报"]);
+      const maxWidth = canvas.width - 72;
       ctx.font = "bold 28px sans-serif";
-      const titleLines = wrapCanvasText(ctx, all[0], 648);
+      const titleLines = wrapCanvasText(ctx, all[0], maxWidth);
       ctx.font = "18px sans-serif";
-      const bodyLines = all.slice(1).flatMap((line) => wrapCanvasText(ctx, line, 648));
+      const bodyLines = all.slice(1).flatMap((line) => wrapCanvasText(ctx, line, maxWidth));
       const lineHeight = 30;
-      canvas.width = 720;
-      canvas.height = Math.max(500, 78 + titleLines.length * 34 + bodyLines.length * lineHeight);
+      const titleHeight = titleLines.length * 38;
+      const bodyHeight = bodyLines.length * lineHeight;
+      canvas.height = Math.max(500, 72 + titleHeight + bodyHeight + 36);
+      ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Canvas context unavailable after resize");
       ctx.fillStyle = "#101827";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.fillStyle = "#f8d477";
       ctx.font = "bold 28px sans-serif";
-      titleLines.forEach((line, i) => ctx.fillText(line, 36, 52 + i * 34));
+      titleLines.forEach((line, i) => ctx.fillText(line, 36, 48 + i * 38));
       ctx.font = "18px sans-serif";
       ctx.fillStyle = "#e5e7eb";
-      const bodyStart = 78 + titleLines.length * 34;
+      const bodyStart = 72 + titleHeight;
       bodyLines.forEach((line, i) => ctx.fillText(line, 36, bodyStart + i * lineHeight));
       const a = document.createElement("a");
       a.download = `trashjets-blackbox-${String(roomCode || "report").replace(/[^\w-]/g, "_")}.png`;
@@ -326,7 +460,7 @@
       a.click();
       $("reportFailure").hidden = true;
       button.textContent = "已生成 PNG";
-      setTimeout(() => (button.textContent = "📸 一键保存甩锅长图"), 1800);
+      setTimeout(() => (button.textContent = button.dataset.defaultLabel || "EXPORT PNG"), 1800);
     } catch (_) {
       $("reportFailure").hidden = false;
       $("reportFailure").textContent = "PNG 导出失败，报告内容仍可截图保存。请重试或检查浏览器下载权限。";
@@ -365,7 +499,7 @@
 
     ctx.save();
     // 危机越多飞机越抖！
-    const crisisCount = latestState ? latestState.crises.length : 0;
+    const crisisCount = latestState && Array.isArray(latestState.crises) ? latestState.crises.length : 0;
     if (latestState && latestState.phase === "playing" && crisisCount > 0) {
       const shake = crisisCount * 1.4;
       ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
@@ -425,10 +559,10 @@
     ctx.setLineDash([]);
 
     if (latestState) {
-      const crisisMap = Object.fromEntries(latestState.crises.map((c) => [c.station, c]));
+      const crisisMap = Object.fromEntries((Array.isArray(latestState.crises) ? latestState.crises : []).map((c) => [c.station, c]));
 
       // 画 4 个交互工位
-      for (const st of latestState.stations) {
+      for (const st of (Array.isArray(latestState.stations) ? latestState.stations : [])) {
         const crisis = crisisMap[st.id];
         ctx.save();
         ctx.beginPath();
@@ -465,7 +599,7 @@
       }
 
       // 画所有玩家与 AI 猪队友
-      for (const p of latestState.players) {
+      for (const p of (Array.isArray(latestState.players) ? latestState.players : [])) {
         ctx.save();
         // 阴影
         ctx.fillStyle = "rgba(0,0,0,0.35)";
