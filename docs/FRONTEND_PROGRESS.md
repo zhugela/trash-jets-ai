@@ -204,3 +204,11 @@
 - **PR**：`https://github.com/zhugela/trash-jets-ai/pull/3`，保持 OPEN，未在本地合并。
 - **环境处理**：用户环境安装 `websockets 17.4`、`wsproto 1.3.2`，未改仓库依赖。`PAUSED.json` 日期为 `2026-12-31`，当前日期为 `2027-01-01`，不触发暂停。
 - **残余风险**：`frontend-verify` 工作区缺少 `.agents/skills/agent-dispatch/SKILL.md`，但不影响本批验收结果。
+### 2027-01-01 下一批任务书：危机分诊 HUD
+- **目标**：把局内危机栏升级为一眼可扫的 CRT 分诊条，明确工位、标题、修复进度与紧急状态，提升 0.5 秒内看清着火工位的目标。保持联机协议不变。
+- **可改文件边界**：`frontend/dev/static/game.js`、`frontend/dev/static/style.css`、必要时 `frontend/dev/static/index.html`。不得改 `app/`、`tests/`、依赖、协议定义、音效、头像。
+- **验收标准**：危机条使用现有 `station/title/progress` 数据并安全转义，空闲/告警状态可区分，键盘与触控不被遮挡。桌面 1280×900 与 390×844 无横向溢出，`node --check`、`git diff --check` 通过，ego-browser 截图和静态证据可复核。
+- **参考路径**：`AGENTS.md`、`docs/PIPELINE.md`、`DESIGN.md`、`.agents/skills/design-principles/SKILL.md`、`.agents/skills/project-goals/SKILL.md`、`static/index.html`、`static/style.css`、`static/game.js`、`static/scene3d.js`。
+- **评分/路由**：6/10(范围2、契约0、逻辑1、验证2、风险1)→L2→Codex 6.3 Astra xhigh；dev→review→verify→PR。
+- **假设与判据**：若新增分诊条在桌面/窄屏都能稳定展示每个 active crisis 的工位与进度，且不增加协议字段、不遮挡触控，则采纳进入流水线。
+- **状态**：准备派发，上一批 PR #3 保持 OPEN。
