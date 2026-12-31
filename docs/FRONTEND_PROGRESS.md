@@ -252,3 +252,10 @@
 - **状态**：任务书已登记，准备派发 `frontend/dev`。上一批 PR #3 保持 OPEN。
 - **派发回执**：`operationId: 1798743878562-33865de0d48f424ba53dc01dd06cf128`，`sessionId: b8711cdf-ec6c-4b40-93cf-312e0cdce625`，worktree `frontend-dev`。
 - **派发理由**：单模块 3D/Canvas 视觉状态联动，协议冻结且可验证，按 L2 使用 Codex xhigh，再交独立 review/verify。
+
+### 2027-01-01 额度熔断安全交接：机舱损伤遥测视觉层
+- **状态**：PAUSED，非 P0 任务已停止。未派发 review/verify，未提交、未推送、未更新 PR。
+- **dev 工作树**：session `b8711cdf-ec6c-4b40-93cf-312e0cdce625` 已结束并保留未提交改动：`static/game.js`、`static/scene3d.js`、`static/style.css`，未跟踪 `evidence/` 未纳入源码。
+- **已完成检查**：`node --check` 两个已改 JS 文件、`git diff --check` 通过。浏览器实测未完成，不能声称本批通过。
+- **已实现但待复核**：stats 夹逼、critical/stable/recovering 三态、CRT 边缘/色偏、2D overlay、3D 灯光与滤镜。dev 额外移除 `stats.turbulence` 消费，改由危机数量与三项遥测严重度驱动摇摆，恢复额度后需 review 判断是否符合范围。
+- **恢复条件**：负责人清理 `C:\Users\Administrator\.orca-quota-guard\PAUSED.json` 后，从当前未提交工作树继续 `review→verify→PR`。不得在暂停文件存在期间新开任务或继续非 P0 工作。
