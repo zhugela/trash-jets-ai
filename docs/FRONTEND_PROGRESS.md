@@ -156,3 +156,51 @@
 - **提交**：`64f4997`，已推送 `origin/frontend/dev`。
 - **PR**：现有 GitHub PR `https://github.com/zhugela/trash-jets-ai/pull/2`，未在本地合并 `master`。
 - **人类负责人动作**：请在 GitHub 查看 diff、检查 PR #2 后合并到 `master`。
+
+## PR #2 合并后主动审计与修复批次
+- **审计结论**：PR #2 已合并到 `origin/master`，主动审查发现高优先级问题，不能追加到旧 PR，需新修复 PR。
+- **评分**：`10/10(范围2、契约2、逻辑2、验证2、风险2)→L3→Codex 6.3 Astra max；dev→Codex review→Codex verify→新 PR`。
+- **模型策略**：按负责人要求停止 Antigravity，后续 dev/review/verify 统一使用 Codex 6.3 Astra max。
+- **修复派发**：Codex session `d47f0935-a592-4c2e-9166-1d8f0c22d0b0`，operation `1798728546370-38f483d2aff3414186c7a35d8c634080`。
+- **重点问题**：难度枚举协议不匹配、3D 纹理回退与层级、15Hz 音效重复、断线/报告状态死锁、窄屏触控遮挡、show3DBubble 缺失、失焦卡键。
+- **当前结论**：进行中，禁止本地合并，完成后创建新 PR。
+
+### PR #3 范围收窄重派
+- **评分**：`8/10(范围1、契约2、逻辑2、验证2、风险1)→L2→Codex 6.3 Astra xhigh；dev→review→verify→PR`。
+- **保留范围**：3D 主屏稳定/回退/层级、难度协议 `chill/normal/chaos`、断线恢复与报告状态恢复。
+- **明确排除**：音效、头像资源、`static/sfx.js`、后端、测试、依赖和协议定义变更。
+- **重派回执**：request `7020ed25-b108-4cfb-8d22-639cc107997d`，dev session `d47f0935-a592-4c2e-9166-1d8f0c22d0b0`。
+- **当前状态**：等待 dev 按收窄范围实现，完成后自动进入 review。
+
+### 持续任务模式已启动
+- **模型**：Codex `gpt-6.3-astra`，最高 `xhigh`。
+- **流水线**：dev 完成后自动串行交接 review，再交接 verify，阻塞自动回 dev。
+- **范围**：仅 3D 主屏、难度协议 `chill/normal/chaos`、断线恢复；音效和头像暂不做。
+- **回执**：request `3e2dccfa-3b0c-4879-aa5c-bd7dd7126f5b`，dev session `d47f0935-a592-4c2e-9166-1d8f0c22d0b0`。
+
+## 持续前端目标（按 poteto-mode 运行）
+
+- **目标**：持续把 TrashJets AI 前端推进到可发布的 Steam 品质，每批只做一个可验证的功能切片。
+- **串行规则**：同一时间只运行一条前端主线。每批按 `frontend/dev → frontend/review → frontend/verify → PR` 执行。
+- **自动回流**：review 有阻塞时自动回 dev 修复，review 无阻塞才进入 verify；verify 失败时回 dev，并保留失败证据。
+- **模型**：dev、review、verify 统一使用可用最高配置 `gpt-6.3-astra + xhigh`。
+- **范围纪律**：每批任务书先写目标、文件边界、验收标准、评分和参考路径。不得无目标连续制造改动或 PR。
+- **当前产品方向**：3D 机舱主屏、CRT 航空终端 HUD、稳定联机、难度协议一致、断线恢复、可分享黑匣子报告。
+- **每批交付**：代码提交、关键命令、浏览器证据、review 结论、verify 结论和 PR 链接。
+- **暂停条件**：当天 quota guard、环境缺失、协议不清或证据不足时停在当前交接点并报告，不伪造完成。
+- **当前批次**：保留 3D、难度协议、断线恢复，暂不做音效和头像。
+
+### 持续目标增强：自动自愈与无人值守
+- **自动处理**：普通命令失败、浏览器脚本失败、review 阻塞、verify 失败、临时服务失败和重复性环境错误，由 control 自动诊断、重试或回 dev 修复。
+- **额度策略**：每批重新读取 quota guard 日期。非当天的旧暂停状态不阻塞当前批次。当天额度触发时自动停在安全交接点并记录原因，不伪造完成。
+- **批准策略**：常规开发、审查、验证、提交和 PR 更新按既有授权自动执行。涉及删除数据、强制覆盖、生产发布、付款、密钥或不可逆外部操作时保留人工批准边界。
+- **当前批次**：dev 正在复测 CDN 失败回退布局，尚未完成 PASS，之后自动 review→verify→PR。
+
+### 2026-12-31 B+D 窄屏回退流水线收口
+- **评分/档位/模型**：10/10(范围2、契约2、逻辑2、验证2、风险2)→L3→Codex 6.3 Astra xhigh；dev→review→verify→PR。
+- **dev**：提交 `0c81bb0`，仅改 `static/game.js`、`static/style.css`，已推送 `frontend/dev`。`node --check` 三文件通过，`git diff --check` 通过。
+- **review**：PASS。证据 `C:\Users\Administrator\ego\trashjets-review-20270101\evidence-final.txt`。
+- **verify**：PASS。证据报告 `C:\Users\Administrator\orca\workspaces\trash-jets-ai\frontend-verify\verify-report-20270101.md`。覆盖同源 backend welcome、1280×900、390×844、三档难度、3D、CDN fallback、双页广播、断线禁用、自动重连和输入恢复。
+- **PR**：`https://github.com/zhugela/trash-jets-ai/pull/3`，保持 OPEN，未在本地合并。
+- **环境处理**：用户环境安装 `websockets 17.4`、`wsproto 1.3.2`，未改仓库依赖。`PAUSED.json` 日期为 `2026-12-31`，当前日期为 `2027-01-01`，不触发暂停。
+- **残余风险**：`frontend-verify` 工作区缺少 `.agents/skills/agent-dispatch/SKILL.md`，但不影响本批验收结果。
