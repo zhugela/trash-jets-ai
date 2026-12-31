@@ -232,3 +232,21 @@
 - **状态**：任务书已登记，准备派发 `frontend/dev`。上一批 PR #3 保持 OPEN。
 - **派发回执**：`operationId: 1798742020269-052babb1db2e418e9f85d75e7d129310`，`sessionId: da711b29-cf8e-45cb-9b83-7fcde5081d85`，worktree `frontend-dev`。
 - **派发理由**：单模块 3D/Canvas 视觉与状态联动，协议冻结且边界清晰，按 L2 走 Codex xhigh，再交独立 review/verify。
+
+### 2027-01-01 3D 危机聚焦镜头收口
+- **评分/档位/模型**：`7/10(范围2、契约0、逻辑2、验证2、风险1)→L2→Codex 6.3 Astra xhigh`；串行 `dev→review→verify→PR`。
+- **dev**：提交 `e1fdb30`，只改 `static/game.js`、`static/scene3d.js`，已推送 `origin/frontend/dev`。新增工位待机环、危机聚焦脉冲环和 `FOCUS // ALERT` 标记，2D fallback 同步语义。
+- **review**：PASS，无阻塞。审查 session `4191e170-d359-4a8d-93a4-3ea11e78ecb7`。建议项为 390×844 与 CDN fallback 交由 verify 强制复测。
+- **verify**：PASS。证据 `C:\Users\Administrator\ego-runs\trashjets-verify-20270101\evidence-summary.md`。覆盖桌面 1280×900、移动 390×844、CDN 阻断 fallback、WebSocket 维修到 98.8% 后清空 `engine_top`、无横向溢出和无 Canvas/HUD/触控重叠。`node --check` 两文件与 `git diff --check` 通过。
+- **PR**：更新现有 PR `https://github.com/zhugela/trash-jets-ai/pull/3`，未在本地合并 `master`。PR body 已补充本批摘要与证据。
+- **残余风险**：严格视觉复核可让浏览器观察端与注入 WebSocket 客户端同时保持连接。`frontend-dev/evidence/` 仍为未跟踪目录，已排除提交。
+- **额度记录**：`PAUSED.json` 日期为 2026-12-31，按 Asia/Shanghai 当前日期 2027-01-01 视为过期，本批继续执行。
+
+### 2027-01-01 下一批任务书：机舱损伤遥测视觉层
+- **目标**：把现有 hull/altitude/rating 状态转成 3D 机舱的轻量损伤遥测视觉层，在高损伤或低高度时给出 CRT 色偏、边缘警示和稳定的恢复过渡，让玩家不读数也能感到风险变化。保持协议、音效和头像不变。
+- **可改文件边界**：`frontend/dev/static/scene3d.js`、`frontend/dev/static/game.js`、必要时 `frontend/dev/static/style.css`。不得改 `app/`、`tests/`、依赖、协议定义、`static/sfx.js` 或头像资源。
+- **验收标准**：只消费现有 `stats.hull`、`stats.altitude`、`stats.rating`，数值安全夹逼且不注入 DOM；高风险/低风险/恢复三态视觉可区分；3D 与 2D fallback 不报错，CDN/3D 失败仍可玩；1280×900 与 390×844 无横向溢出、Canvas/HUD/触控无重叠；`node --check`、`git diff --check` 与 ego-browser 证据通过。
+- **参考路径**：`AGENTS.md`、`docs/PIPELINE.md`、`DESIGN.md`、`.agents/skills/design-principles/SKILL.md`、`.agents/skills/project-goals/SKILL.md`、`.agents/skills/empirical-research/SKILL.md`、`static/scene3d.js`、`static/game.js`、`static/style.css`、`static/index.html`。
+- **评分/路由**：`7/10(范围2、契约0、逻辑2、验证2、风险1)→L2→Codex 6.3 Astra xhigh`；串行 `frontend/dev→frontend/review→frontend/verify→现有 PR #3`。
+- **后端冻结要求**：只读现有消息字段和事件语义。发现契约缺口时停在报告中，不自行扩展协议。
+- **状态**：任务书已登记，准备派发 `frontend/dev`。上一批 PR #3 保持 OPEN。
