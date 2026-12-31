@@ -212,3 +212,21 @@
 - **评分/路由**：6/10(范围2、契约0、逻辑1、验证2、风险1)→L2→Codex 6.3 Astra xhigh；dev→review→verify→PR。
 - **假设与判据**：若新增分诊条在桌面/窄屏都能稳定展示每个 active crisis 的工位与进度，且不增加协议字段、不遮挡触控，则采纳进入流水线。
 - **状态**：准备派发，上一批 PR #3 保持 OPEN。
+
+### 2027-01-01 危机分诊 HUD 收口
+- **评分/档位/模型**：`6/10(范围2、契约0、逻辑1、验证2、风险1)→L2→Codex 6.3 Astra xhigh`；串行 `dev→review→verify→PR`。
+- **dev**：提交 `cd6aff6`，只改 `static/game.js`、`static/style.css`、`static/index.html`，已推送 `origin/frontend/dev`。`node --check static/game.js` 与 `git diff --check` 通过。
+- **review**：PASS。初审发现头像调用被误删，已退回 dev 恢复 `${avatarMarkup(title)}`，复审清零。审查 session `7b5ee848-7589-4137-b326-ef6193087b4d`。
+- **verify**：PASS。独立 ego-browser 证据目录 `C:\Users\Administrator\ego-runs\trashjets-verify-20270101-v3\`。覆盖 1280×900、390×844、空闲/告警、危机卡字段、无横向溢出、Canvas/HUD/触控无重叠、XSS 节点为 0、`window.__xss` 未触发、进度 0–100 夹逼和头像加载。
+- **PR**：更新现有 PR `https://github.com/zhugela/trash-jets-ai/pull/3`，未在本地合并 `master`。PR body 已补充本批摘要与证据。
+- **残余风险**：XSS 与进度边界采用浏览器注入状态验证，真实后端空闲/告警状态通过。`frontend-dev/evidence/` 为未跟踪证据目录，已明确排除提交。
+- **额度记录**：`PAUSED.json` 日期为 2026-12-31，按 Asia/Shanghai 当前日期 2027-01-01 视为过期，本批继续执行。
+
+### 2027-01-01 下一批任务书：3D 危机聚焦镜头
+- **目标**：当已有 active crisis 时，在现有 3D 机舱主屏上为对应工位增加明确的聚焦/脉冲标记，并在危机清空时恢复待机视觉。继续消费现有 station/crisis 数据，不改联机协议，不改音效和头像。
+- **可改文件边界**：`frontend/dev/static/scene3d.js`、`frontend/dev/static/game.js`、必要时 `frontend/dev/static/style.css`。不得改 `app/`、`tests/`、依赖、协议定义、`static/sfx.js` 或头像资源。
+- **验收标准**：active crisis 的 station 能映射到 3D 工位标记，空闲/告警状态可区分，标记不遮挡 Canvas/HUD/触控，桌面 1280×900 与 390×844 无横向溢出，CDN/3D fallback 不报错，`node --check` 与 `git diff --check` 通过，ego-browser 提供可复核截图和边界证据。
+- **参考路径**：`AGENTS.md`、`docs/PIPELINE.md`、`DESIGN.md`、`.agents/skills/design-principles/SKILL.md`、`.agents/skills/project-goals/SKILL.md`、`.agents/skills/empirical-research/SKILL.md`、`static/scene3d.js`、`static/game.js`、`static/style.css`、`static/index.html`。
+- **评分/路由**：`7/10(范围2、契约0、逻辑2、验证2、风险1)→L2→Codex 6.3 Astra xhigh`；串行 `frontend/dev→frontend/review→frontend/verify→现有 PR #3`。
+- **后端冻结要求**：只读现有消息字段和事件语义。发现契约缺口时停在报告中，不自行扩展协议。
+- **状态**：任务书已登记，准备派发 `frontend/dev`。上一批 PR #3 保持 OPEN。
