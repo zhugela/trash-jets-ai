@@ -318,6 +318,60 @@
     }
     crisisAlertIds = activeIds;
   }
+  function crisisProgress(value) {
+    const progress = Number(value);
+    return Number.isFinite(progress) ? Math.max(0, Math.min(100, Math.round(progress))) : 0;
+  }
+  function renderCrisisStrip(strip, crises, stations, phase) {
+    const activeCrises = Array.isArray(crises) ? crises : [];
+    const stationById = new Map(
+      (Array.isArray(stations) ? stations : [])
+        .filter((station) => station && station.id != null)
+        .map((station) => [String(station.id), station])
+    );
+    if (!activeCrises.length) {
+      strip.classList.remove("has-alert");
+      strip.innerHTML = `
+        <div class="crisis-strip-head">
+          <div class="crisis-strip-title"><span class="crisis-kicker">// CRISIS TRIAGE</span><strong>STANDBY</strong></div>
+          <span class="crisis-strip-status">STANDBY // ${phase === "playing" ? "NO ACTIVE INCIDENTS" : "AWAITING TAKEOFF"}</span>
+        </div>
+        <div class="crisis-empty">
+          <span class="crisis-empty-mark">✓</span>
+          <div><strong>NO ACTIVE INCIDENTS</strong><span>${phase === "playing" ? "抓紧喘气，下一次危机随时出现" : "航班起飞后，危机会在这里排队"}</span></div>
+        </div>`;
+      return;
+    }
+
+    strip.classList.add("has-alert");
+    const cards = activeCrises.map((crisis, index) => {
+      const stationId = String(crisis?.station || "");
+      const station = stationById.get(stationId);
+      const stationName = station?.name || stationId || "未知工位";
+      const stationRole = station?.role || "";
+      const title = crisis?.title || "未命名危机";
+      const progress = crisisProgress(crisis?.progress);
+      const progressState = progress >= 65 ? "REPAIR // NEAR CLEAR" : progress > 0 ? "REPAIR // IN PROGRESS" : "ALERT // NEEDS CREW";
+      const progressClass = progress >= 65 ? " is-recovering" : "";
+      return `
+        <article class="crisis-card${progressClass}">
+          <div class="crisis-card-top">
+            <div class="crisis-station-wrap"><span class="crisis-station">${escapeHtml(stationName)}</span>${stationRole ? `<span class="crisis-station-role">${escapeHtml(stationRole)}</span>` : ""}</div>
+            <span class="crisis-station-id">${escapeHtml(stationId || "UNKNOWN")}</span>
+          </div>
+          <h3 class="crisis-title">${avatarMarkup(title)}${escapeHtml(title)}</h3>
+          <div class="crisis-progress-row"><span>REPAIR PROGRESS</span><strong>${progress}%</strong></div>
+          <div class="crisis-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}" aria-label="${escapeHtml(`${stationName} ${title} 修复进度`)}"><i style="width:${progress}%"></i></div>
+          <div class="crisis-card-foot"><span class="crisis-card-status">${progressState}</span><span>PRIORITY ${String(index + 1).padStart(2, "0")}</span></div>
+        </article>`;
+    }).join("");
+    strip.innerHTML = `
+      <div class="crisis-strip-head">
+        <div class="crisis-strip-title"><span class="crisis-kicker">// CRISIS TRIAGE</span><strong>${activeCrises.length} ACTIVE ${activeCrises.length === 1 ? "INCIDENT" : "INCIDENTS"}</strong></div>
+        <span class="crisis-strip-status is-alert"><i class="crisis-status-dot"></i>ALERT // RESPOND</span>
+      </div>
+      <div class="crisis-grid">${cards}</div>`;
+  }
   function syncHUD(st) {
     const stats = st.stats || {};
     const players = Array.isArray(st.players) ? st.players : [];
@@ -364,15 +418,8 @@
     }
     const roster=$("playerRoster"); roster.innerHTML=players.map((p,i)=>`<span><i style="background:hsl(${i*45} 80% 55%)"></i>${escapeHtml(p.name)} · ${escapeHtml(p.role || "待定/乘务员")}</span>`).join("");
 
-    // 危机栏
-    const strip = $("crisisStrip");
-    if (!activeCrises.length) {
-      strip.innerHTML = `<span class="dim">✨ 当前机舱暂时平安，抓紧喘口气（或去驾驶舱稳高度）…</span>`;
-    } else {
-      strip.innerHTML = activeCrises
-        .map((c) => `<span class="crisis-tag">${avatarMarkup(c.title)}⚠️ ${escapeHtml(c.title)}（修复 ${Math.round(c.progress)}%）</span>`)
-        .join("");
-    }
+    // 危机分诊 HUD
+    renderCrisisStrip($("crisisStrip"), activeCrises, st.stations, st.phase);
 
     // 聊天栏（仅变更时重绘，防止抖动）
     const chat = Array.isArray(st.chat) ? st.chat : [];
