@@ -4,7 +4,51 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 StationId = Literal["cockpit", "engine_top", "engine_bottom", "cabin"]
+ItemType = Literal["extinguisher", "duct_tape", "snack_box"]
+RoleId = Literal["captain", "mechanic", "attendant", "intern"]
+Difficulty = Literal["chill", "normal", "chaos"]
+DirectorEventId = Literal["captain_toilet", "luggage_burst", "mystery_inspector"]
+
+@dataclass
+class DirectorEventState:
+    id: DirectorEventId
+    title: str
+    desc: str
+    remaining_sec: float
+    def to_dict(self) -> dict[str, Any]:
+        return {"id": self.id, "title": self.title, "desc": self.desc, "remaining_sec": round(max(0.0, self.remaining_sec), 1)}
+
+@dataclass
+class DroppedItem:
+    id: str
+    item_id: ItemType
+    x: float
+    y: float
+    radius: float = 34.0
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"id": self.id, "item_id": self.item_id, "x": self.x, "y": self.y}
 RoomPhase = Literal["lobby", "playing", "ended"]
+
+
+@dataclass
+class ItemDef:
+    id: ItemType
+    name: str
+    x: float
+    y: float
+    radius: float = 42.0
+    target_stations: tuple[StationId, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"id": self.id, "name": self.name, "x": self.x, "y": self.y, "radius": self.radius, "target_stations": list(self.target_stations)}
+
+
+ITEMS: dict[ItemType, ItemDef] = {
+    "extinguisher": ItemDef("extinguisher", "???", 315.0, 145.0, target_stations=("engine_top", "engine_bottom")),
+    "duct_tape": ItemDef("duct_tape", "9.9????", 565.0, 290.0, target_stations=("cockpit", "engine_top", "engine_bottom")),
+    "snack_box": ItemDef("snack_box", "????/??", 275.0, 295.0, target_stations=("cabin",)),
+}
 
 
 @dataclass
@@ -36,6 +80,10 @@ class PlayerState:
     vy: float = 0.0
     is_ai: bool = False
     interacting: bool = False
+    bump_drops: int = 0
+    bump_cooldown_until: float = 0.0
+    role: RoleId = "attendant"
+    carrying: ItemType | None = None
     ai_target: StationId | None = None
     fixes_done: int = 0
     work_ticks: int = 0
@@ -53,6 +101,8 @@ class PlayerState:
             "y": round(self.y, 1),
             "is_ai": self.is_ai,
             "interacting": self.interacting,
+            "carrying": self.carrying,
+            "role": self.role,
             "ai_target": self.ai_target,
             "fixes_done": self.fixes_done,
             "speech": self.speech if now < self.speech_until else "",
@@ -69,6 +119,7 @@ class CrisisState:
     progress: float = 0.0  # 0..100
     created_at: float = 0.0
     passenger_persona: str = ""
+    chain_triggered: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -102,12 +153,14 @@ class PlaneStats:
     hull: float = 100.0
     altitude: float = 100.0
     rating: float = 100.0
+    turbulence: float = 0.0
 
     def to_dict(self) -> dict[str, float]:
         return {
             "hull": round(max(0.0, min(100.0, self.hull)), 1),
             "altitude": round(max(0.0, min(100.0, self.altitude)), 1),
             "rating": round(max(0.0, min(100.0, self.rating)), 1),
+            "turbulence": round(max(0.0, min(1.0, self.turbulence)), 2),
         }
 
 

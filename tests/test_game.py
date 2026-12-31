@@ -125,3 +125,62 @@ def test_websocket_two_player_room_sync() -> None:
             assert started is not None
             assert len(started["players"]) == 3  # 2 真人 + 1 AI 猪队友
             assert len(started["crises"]) >= 1
+
+
+def test_eight_humans_and_ai_capacity() -> None:
+    room = GameRoom("EIGHT")
+    players = [room.add_player(str(i)) for i in range(8)]
+    assert len({p.color for p in players}) == 8
+    assert room.can_join() is False
+    room.start_match(enable_ai_teammate=True)
+    assert len(room.players) == 9
+
+
+def test_items_turbulence_and_chain() -> None:
+    room = GameRoom("M1", flight_duration_sec=30)
+    player = room.add_player("测试")
+    room.start_match(enable_ai_teammate=False)
+    player.x, player.y = 315.0, 145.0
+    room.set_player_input(player.id, 0, 0, True)
+    room.tick(0.1)
+    assert player.carrying == "extinguisher"
+    room.elapsed_sec = 8.0
+    room.tick(0.01)
+    assert room.crises["engine_top"].chain_triggered
+    assert "cabin" in room.crises
+    assert 0 <= room.stats.turbulence <= 1
+    assert len(room.snapshot()["items"]) == 3
+
+
+def test_drop_pass_and_collision_stays_in_bounds() -> None:
+    room = GameRoom("DROP")
+    a, b = room.add_player("a"), room.add_player("b")
+    room.start_match(False)
+    a.carrying = "snack_box"; a.x = b.x = 95.0; a.y = b.y = 72.0
+    room.set_player_input(a.id, 1, 0, False, drop=True)
+    assert b.carrying == "snack_box" or room.dropped_items
+    room.stats.turbulence = 0.8; a.vx = 1.0; b.carrying = "duct_tape"
+    room.tick(0.01)
+    assert 95 <= a.x <= 725 and 72 <= a.y <= 368
+
+
+def test_director_event_and_role_bonus_contract() -> None:
+    room = GameRoom("ROLE")
+    p = room.add_player("captain")
+    assert room.set_player_role(p.id, "captain") is True
+    assert room.set_player_role(p.id, "invalid") is False
+    room.start_match(False); room.next_event_at = 0; room.tick(0.01)
+    assert room.active_event is not None
+    assert room.snapshot()["active_event"]["id"] in {"captain_toilet", "luggage_burst", "mystery_inspector"}
+
+def test_eight_player_chaos_stress_smoke() -> None:
+    room = GameRoom("STRESS", flight_duration_sec=3)
+    for i in range(8):
+        p = room.add_player(str(i)); room.set_player_role(p.id, ("captain", "mechanic", "attendant", "intern")[i % 4])
+    room.start_match(True, "chaos")
+    for tick in range(60):
+        for p in list(room.players.values()):
+            if not p.is_ai: room.set_player_input(p.id, 1, 0, True, drop=(tick % 10 == 0))
+        room.tick(0.1)
+        assert all(95 <= p.x <= 725 and 72 <= p.y <= 368 for p in room.players.values())
+    assert room.snapshot()["difficulty"] == "chaos"
