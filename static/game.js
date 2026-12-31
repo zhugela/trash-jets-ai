@@ -20,6 +20,7 @@
   let connectionSerial = 0;
 
   const keys = { w: false, a: false, s: false, d: false, interact: false, drop: false };
+  let inputEnabled = false;
   const clouds = Array.from({ length: 12 }, () => ({
     x: Math.random() * 800,
     y: Math.random() * 440,
@@ -78,6 +79,14 @@
     $("reportFailure").hidden = true;
   }
 
+  function setInputEnabled(enabled) {
+    inputEnabled = Boolean(enabled);
+    const controls = $("touchControls");
+    if (!controls) return;
+    controls.setAttribute("aria-disabled", String(!inputEnabled));
+    controls.classList.toggle("is-disabled", !inputEnabled);
+  }
+
   async function joinRoom() {
     const name = ($("playerNameInput").value || "倒霉机长").trim();
     let code = roomCode || ($("roomCodeInput").value || "").trim().toUpperCase();
@@ -95,6 +104,8 @@
       return;
     }
     roomCode = code;
+    setInputEnabled(false);
+    resetKeys(false);
     intentionalClose = false;
     if (ws && ws.readyState < 2) {
       intentionalClose = true;
@@ -138,6 +149,7 @@
           crisisAlertIds.clear();
           lastCrisisAlertAt = -Infinity;
         }
+        setInputEnabled(phase === "playing");
         if (msg.difficulty) setDifficulty(msg.difficulty);
         lastPhase = phase;
         latestState = msg;
@@ -146,12 +158,17 @@
     };
 
     socket.onerror = () => {
-      if (ws === socket) setConnectionStatus("连接异常", true);
+      if (ws === socket) {
+        setInputEnabled(false);
+        resetKeys(false);
+        setConnectionStatus("连接异常", true);
+      }
     };
 
     socket.onclose = () => {
       if (ws !== socket || serial !== connectionSerial) return;
       ws = null;
+      setInputEnabled(false);
       resetKeys(false);
       $("roomCodeDisplay").textContent = `房间 ${roomCode} · 连接已断开`;
       if (!intentionalClose) scheduleReconnect();
@@ -175,6 +192,7 @@
     if (!ws || ws.readyState !== 1) return;
     resetMatchView();
     setDifficulty(selectedDifficulty);
+    setInputEnabled(false);
     resetKeys(false);
     ws.send(JSON.stringify({ type: "start", enable_ai_teammate: $("aiToggle").checked, use_ai: $("aiToggle").checked, difficulty: normalizeDifficulty(selectedDifficulty) }));
   }
@@ -184,6 +202,11 @@
   function bindTouchButton(button, key) {
     const set = (value, event) => {
       event.preventDefault();
+      if (!inputEnabled) {
+        keys[key] = false;
+        pushInput();
+        return;
+      }
       if (value && button.setPointerCapture) {
         try { button.setPointerCapture(event.pointerId); } catch (_) {}
       }
@@ -236,6 +259,10 @@
 
   function updateKey(e, down) {
     if (down && isTyping()) return;
+    if (!inputEnabled) {
+      if (!down) resetKeys(false);
+      return;
+    }
     const k = e.key.toLowerCase();
     if (k === "w" || k === "arrowup") keys.w = down;
     else if (k === "s" || k === "arrowdown") keys.s = down;
@@ -258,7 +285,7 @@
   document.addEventListener("visibilitychange", () => { if (document.hidden) resetKeys(); });
 
   function pushInput() {
-    if (!ws || ws.readyState !== 1 || !latestState || latestState.phase !== "playing") return;
+    if (!inputEnabled || !ws || ws.readyState !== 1 || !latestState || latestState.phase !== "playing") return;
     const vx = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
     const vy = (keys.s ? 1 : 0) - (keys.w ? 1 : 0);
     ws.send(JSON.stringify({ type: "input", vx, vy, interacting: keys.interact, drop: keys.drop }));
@@ -307,6 +334,7 @@
 
     $("lobbyOverlay").style.display = st.phase === "lobby" ? "flex" : "none";
     $("touchControls").style.display = st.phase === "playing" ? "" : "none";
+    setInputEnabled(st.phase === "playing");
     if (st.phase === "lobby") {
       const humans = players.filter((p) => !p.is_ai);
       const names = humans.map((p) => p.name).join("、");
@@ -658,4 +686,3 @@
   }
   requestAnimationFrame(draw);
 })();
-

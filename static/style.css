@@ -25,6 +25,7 @@
 .scanlines { z-index: 3; }
 .event-banner { z-index: 8; line-height: 1.35; text-align: center; }
 .touch-controls { z-index: 9; }
+.touch-controls.is-disabled { opacity: .45; pointer-events: none; }
 .overlay { z-index: 10; }
 
 @media (max-width: 600px) {
@@ -32,7 +33,8 @@
   .scene-caption { position: relative; inset: auto; z-index: 7; min-height: 30px; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; }
   .event-banner { position: relative; inset: auto; z-index: 8; width: 100%; margin: 0; padding: 7px 10px; line-height: 1.35; }
   .scene-viewport { position: relative; z-index: 1; width: 100%; height: auto; min-height: 0; aspect-ratio: 800 / 440; overflow: hidden; }
-  #cabinCanvas { position: absolute !important; inset: 0 !important; order: initial; width: 100% !important; height: 100% !important; aspect-ratio: auto !important; z-index: 2; }
+  #cabinCanvas { position: relative !important; inset: auto !important; order: initial; width: 100% !important; height: auto !important; aspect-ratio: 800 / 440 !important; z-index: 2; }
+  .scene-viewport #cabinCanvas { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; aspect-ratio: auto !important; }
   .cabin-3d { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; }
   .touch-controls { position: relative; inset: auto; z-index: 9; min-height: 86px; margin: 0; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; touch-action: none; }
   .touch-controls button { min-width: 44px; min-height: 44px; }
