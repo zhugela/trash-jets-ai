@@ -1,137 +1,14 @@
-﻿<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>糊弄航空 TrashJets AI · 多人合作派对 MVP</title>
-  <link rel="stylesheet" href="/static/style.css" />
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.161.0/examples/jsm/"}}</script>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TRASH JETS // FLIGHT OPERATIONS</title><link rel="stylesheet" href="/static/style.css" />
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.161.0/examples/jsm/"}}</script>
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <span class="badge">TRASH JETS AI</span>
-      <h1>糊弄航空 · 996次破烂航班</h1>
-    </div>
-    <div class="room-bar" id="roomBar">
-      <span id="roomCodeDisplay" class="pill">未进房</span>
-      <button id="copyLinkBtn" class="btn small" style="display:none">复制双人联机链接</button><button id="copyLanBtn" class="btn small">复制联机链接</button><button id="copyGroupBtn" class="btn small">📋 复制群聊开黑文案</button><span id="lanHint" class="tiny"></span>
-      <span id="aiModeBadge" class="pill dim">慢脑检测中…</span><span id="networkStatus" class="pill dim"></span><button id="reconnectBtn" class="btn small" style="display:none">立即重连</button><button id="sfxToggle" class="btn small" type="button">🔊 音效</button>
-    </div>
-  </header>
-
-  <!-- 登录/建房大厅 -->
-  <section id="joinView" class="join-card">
-    <h2>欢迎登机！胶带已备好，全凭乐观起飞</h2>
-    <p class="subtitle">1~8 人实时联机（支持 6~8 名同学同房开黑，单人自动配 AI 猪队友「阿呆」）。撑过 120 秒活着降落就算赢！</p>
-    <div class="form-row">
-      <label>你的机组成员代号</label>
-      <input id="playerNameInput" type="text" maxlength="16" placeholder="例如：机长亮哥" value="机长亮哥" />
-    </div>
-    <div class="form-row">
-      <label>房间号（留空则自动新建，或填朋友的 4 位房号）</label>
-      <input id="roomCodeInput" type="text" maxlength="8" placeholder="留空新建房间，如 A7K2" />
-    </div>
-    <div class="actions">
-      <button id="joinBtn" class="btn primary large">登机进房</button>
-    </div>
-    <div class="tips-grid">
-      <div><strong>WASD / 方向键</strong><span>机舱走位</span></div>
-      <div><strong>按住 空格 / E</strong><span>灭火、贴胶带、拉高度、哄乘客</span></div>
-      <div><strong>聊天框打字</strong><span>喊「阿呆去灭火」或直接嘴炮忽悠闹事乘客</span></div>
-    </div>
-  </section>
-
-  <!-- 主游戏区 -->
-  <main id="gameView" class="game-layout" style="display:none">
-    <div class="stage-col">
-      <!-- 顶部生命条 HUD -->
-      <div class="hud">
-        <div class="stat-box">
-          <div class="stat-label"><span>🔧 机身完整度</span><strong id="hullVal">100%</strong></div>
-          <div class="bar"><i id="hullBar" class="fill green"></i></div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-label"><span>🛫 飞行高度</span><strong id="altVal">100%</strong></div>
-          <div class="bar"><i id="altBar" class="fill blue"></i></div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-label"><span>⭐ 乘客好评</span><strong id="rateVal">100%</strong></div>
-          <div class="bar"><i id="rateBar" class="fill gold"></i></div>
-        </div>
-        <div class="timer-box">
-          <span>降落倒计时</span>
-          <strong id="timerVal">120s</strong>
-        </div>
-      </div>
-
-      <!-- 2D 机舱画布 -->
-      <div class="canvas-wrap">
-        <div id="eventBanner" class="event-banner" hidden></div><canvas id="cabinCanvas" width="800" height="440"></canvas><div id="touchControls" class="touch-controls"><div class="dpad"><button data-key="w">▲</button><button data-key="a">◀</button><button data-key="s">▼</button><button data-key="d">▶</button></div><div><button data-action="interact">🔧 修/互动</button><button data-action="drop">📦 丢道具</button></div></div>
-
-        <!-- 大厅等待起飞遮罩 -->
-        <div id="lobbyOverlay" class="overlay">
-          <div class="overlay-card">
-            <h3>机舱就位！随时起飞</h3>
-            <p id="lobbyPlayersText">1~8 人实时联机（支持 6~8 名同学同房开黑，单人自动配 AI 猪队友「阿呆」）</p><p class="dim">WASD/方向键移动 · 空格/E 修复 · Q/Shift 抛接道具</p>
-            <div id="playerRoster" class="player-roster"></div><div id="difficultyPicker" class="difficulty-picker"><button data-difficulty="easy">😌 佛系摸鱼</button><button data-difficulty="normal" class="active">✈️ 正常红眼</button><button data-difficulty="hard">🔥 地狱混沌</button></div><div id="rolePicker" class="role-picker"><button data-role="captain">👨‍✈️ 糊弄机长</button><button data-role="mechanic">🔧 胶带技师</button><button data-role="attendant">📣 嘴炮空乘</button><button data-role="intern">🎒 实习背锅侠</button></div><label class="checkbox-row">
-              <input type="checkbox" id="aiToggle" checked />
-              带上 AI 猪队友「阿呆(AI空少)」（听得懂人话，会跑去修飞机）
-            </label>
-            <div class="actions">
-              <button id="startBtn" class="btn primary large">🛫 立即起飞（120秒）</button>
-            </div>
-            <p class="tiny">提示：点击右上角「复制双人联机链接」在新标签页打开，立刻体验 2 人同屏联机！</p>
-          </div>
-        </div>
-      </div>
-
-      <!-- 当前危机速览 -->
-      <div id="crisisStrip" class="crisis-strip">
-        <span class="dim">当前机舱风平浪静，先检查胶带够不够用…</span>
-      </div>
-    </div>
-
-    <!-- 右侧对讲机与嘴炮区 -->
-    <aside class="chat-col">
-      <div class="chat-header">
-        <strong>📻 机舱对讲机 · 嘴炮 / 指挥阿呆</strong>
-        <span class="tiny">客舱闹事时直接打字忽悠乘客；喊「阿呆」指挥AI队友</span>
-      </div>
-      <div id="chatList" class="chat-list"></div>
-      <div class="quick-chips">
-        <button class="chip" data-msg="阿呆快去灭火修引擎！">🔥 阿呆修引擎</button>
-        <button class="chip" data-msg="阿呆快去驾驶舱稳住高度！">🛫 阿呆开飞机</button>
-        <button class="chip" data-msg="大爷别生气，给您免费升头等舱还送优惠券！">🎁 嘴炮升舱安抚</button>
-        <button class="chip" data-msg="闭嘴别闹了，信不信把你扔出去！">💢 怒怼乘客(高危)</button>
-      </div>
-      <form id="chatForm" class="chat-form">
-        <input id="chatInput" type="text" maxlength="120" placeholder="打字指挥阿呆，或嘴炮安抚奇葩乘客…" autocomplete="off" />
-        <button type="submit" class="btn primary">发送</button>
-      </form>
-    </aside>
-  </main>
-
-  <!-- 局后《民航黑匣子甩锅报告》弹窗 -->
-  <div id="reportModal" class="modal" style="display:none">
-    <div class="modal-card">
-      <div class="report-tag">民航总局 · 黑匣子甩锅报告</div>
-      <h2 id="reportTitle">正在打捞黑匣子…</h2>
-      <p id="reportSummary" class="report-summary"></p>
-      <div id="reportAwards" class="awards-grid"></div>
-      <div class="highlights-box">
-        <h4>📼 黑匣子实锤录音</h4>
-        <ul id="reportHighlights"></ul>
-      </div>
-      <div class="actions">
-        <button id="restartBtn" class="btn primary large">再来一趟航班</button>
-        <button id="exportReportBtn" class="btn">📸 一键保存甩锅长图</button><button id="closeReportBtn" class="btn">留在机舱</button>
-      </div>
-    </div>
-  </div>
-
-  <script src="/static/game.js"></script>
-  <script type="module" src="/static/scene3d.js"></script><script type="module" src="/static/sfx.js"></script>
-</body>
-</html>
-
+  <header class="topbar"><div class="brand"><span class="brand-mark">TJ//996</span><div><strong>TRASH JETS AI</strong><small>FLIGHT OPERATIONS TERMINAL</small></div></div><div class="room-bar"><span id="roomCodeDisplay" class="terminal-chip">ROOM // OFFLINE</span><button id="copyLinkBtn" class="btn tiny-btn" style="display:none">COPY CREW LINK</button><button id="copyLanBtn" class="btn tiny-btn">COPY LAN</button><button id="copyGroupBtn" class="btn tiny-btn">COPY PARTY PITCH</button><span id="lanHint" class="tiny"></span><span id="aiModeBadge" class="terminal-chip dim">AI LINK CHECK…</span><span id="networkStatus" class="terminal-chip dim"></span><button id="reconnectBtn" class="btn tiny-btn" style="display:none">RECONNECT</button><button id="sfxToggle" class="btn tiny-btn" type="button">SFX ON</button></div></header>
+  <section id="joinView" class="join-card"><div class="eyebrow">// UNAUTHORIZED FLIGHT DECK ACCESS</div><h1>糊弄航空<br><span>EMERGENCY CREW LOGIN</span></h1><p class="subtitle">一架由胶带、嘴硬和临时工驾驶的红眼航班。输入代号，3 秒内登机。</p><div class="login-grid"><div class="form-row"><label for="playerNameInput">CREW CALLSIGN / 机组代号</label><input id="playerNameInput" type="text" maxlength="16" placeholder="例如：机长亮哥" value="机长亮哥" /></div><div class="form-row"><label for="roomCodeInput">ROOM CODE / 房间号</label><input id="roomCodeInput" type="text" maxlength="8" placeholder="留空自动新建 · A7K2" /></div></div><button id="joinBtn" class="btn primary large">REQUEST BOARDING <span>→</span></button><div class="login-foot"><span>WASD MOVE</span><span>SPACE / E REPAIR</span><span>Q DROP CARGO</span></div></section>
+  <main id="gameView" class="game-layout" style="display:none"><section class="stage-col"><div class="flight-strip"><span class="status-dot"></span><span>FLIGHT 996</span><span class="route">LOCAL // CHAOS AIRSPACE</span><span id="canvasStatus">AWAITING DEPARTURE</span></div><div class="hud"><div class="stat-box"><div class="stat-label"><span>HULL INTEGRITY</span><strong id="hullVal">100%</strong></div><div class="bar"><i id="hullBar" class="fill green"></i></div><small>机身完整度</small></div><div class="stat-box"><div class="stat-label"><span>ALTITUDE</span><strong id="altVal">100%</strong></div><div class="bar"><i id="altBar" class="fill blue"></i></div><small>飞行高度</small></div><div class="stat-box"><div class="stat-label"><span>PASSENGER RATING</span><strong id="rateVal">100%</strong></div><div class="bar"><i id="rateBar" class="fill gold"></i></div><small>乘客评价</small></div><div class="timer-box"><span>TIME TO LAND</span><strong id="timerVal">120s</strong><small>降落倒计时</small></div></div><div class="canvas-wrap"><div class="scene-caption"><span>DECK CAM // 03</span><span>3D CABIN SCHEMATIC</span><span id="eventBanner" hidden></span></div><canvas id="cabinCanvas" width="800" height="440" aria-label="3D 机舱危机地图"></canvas><div class="scanlines"></div><div id="touchControls" class="touch-controls"><div class="dpad"><button data-key="w">▲</button><button data-key="a">◀</button><button data-key="s">▼</button><button data-key="d">▶</button></div><div><button data-action="interact">REPAIR</button><button data-action="drop">DROP</button></div></div><div id="lobbyOverlay" class="overlay"><div class="overlay-card"><div class="eyebrow">// CREW ASSEMBLY</div><h3>机舱已通电 · 等待起飞</h3><p id="lobbyPlayersText">正在扫描登机名单…</p><p class="dim">WASD/方向键移动 · 空格/E 修复 · Q/Shift 抛接道具</p><div id="playerRoster" class="player-roster"></div><div id="difficultyPicker" class="difficulty-picker"><button data-difficulty="easy">EASY / 佛系</button><button data-difficulty="normal" class="active">NORMAL / 红眼</button><button data-difficulty="hard">HARD / 混沌</button></div><div id="rolePicker" class="role-picker"><button data-role="captain">CAPTAIN</button><button data-role="mechanic">MECHANIC</button><button data-role="attendant">ATTENDANT</button><button data-role="intern">INTERN</button></div><label class="checkbox-row"><input type="checkbox" id="aiToggle" checked /> 带上 AI 猪队友「阿呆」</label><div class="actions"><button id="startBtn" class="btn primary large">INITIATE TAKEOFF // 120s</button></div></div></div></div><div id="crisisStrip" class="crisis-strip"><span class="dim">NO ACTIVE INCIDENTS // 抓紧喘气，下一次危机随时出现</span></div></section><aside class="chat-col"><div class="chat-header"><div><span class="eyebrow">// COMM CHANNEL 01</span><strong>FLIGHT DECK COMMS</strong></div><span class="tiny">喊阿呆去修，或对奇葩乘客嘴炮</span></div><div id="chatList" class="chat-list"></div><div class="quick-chips"><button class="chip" data-msg="阿呆快去灭火修引擎！">SEND ADAI // ENGINE</button><button class="chip" data-msg="阿呆快去驾驶舱稳住高度！">SEND ADAI // COCKPIT</button><button class="chip" data-msg="大爷别生气，给您免费升头等舱还送优惠券！">DE-ESCALATE PASSENGER</button><button class="chip" data-msg="闭嘴别闹了，信不信把你扔出去！">PROVOKE PASSENGER</button></div><form id="chatForm" class="chat-form"><input id="chatInput" type="text" maxlength="120" placeholder="TRANSMIT MESSAGE…" autocomplete="off" /><button type="submit" class="btn primary">SEND</button></form></aside></main>
+  <div id="reportModal" class="modal" style="display:none"><div class="modal-card"><div class="report-mast"><span>TRASH JETS AI</span><strong>FLIGHT RECORDER</strong><span>REC // 996</span></div><div class="report-tag">INCIDENT REPORT / 黑匣子事故调查</div><h2 id="reportTitle">RECORDER RECOVERY IN PROGRESS…</h2><p id="reportSummary" class="report-summary"></p><div id="reportFailure" class="report-failure" role="status" hidden></div><div class="report-section"><h4>CREW MANIFEST // 本局机组</h4><div id="reportPlayers" class="report-players"></div></div><div id="reportAwards" class="awards-grid"></div><div class="highlights-box"><h4>EVENT TIMELINE // 关键时间线</h4><ul id="reportHighlights"></ul></div><div class="actions"><button id="restartBtn" class="btn primary large">RE-FLIGHT</button><button id="exportReportBtn" class="btn">EXPORT PNG</button><button id="closeReportBtn" class="btn">CLOSE REPORT</button></div></div></div>
+  <script src="/static/game.js"></script><script type="module" src="/static/scene3d.js"></script><script type="module" src="/static/sfx.js"></script>
+</body></html>

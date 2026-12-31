@@ -1,34 +1,41 @@
-﻿import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import * as THREE from "three";
 
-const host = document.querySelector(".canvas-wrap");
-if (!host) throw new Error("cabin host missing");
+const frame = document.querySelector(".canvas-wrap");
+if (!frame) throw new Error("cabin host missing");
+const host = document.createElement("div");
+host.className = "scene-viewport";
 const fallback = document.getElementById("cabinCanvas");
+frame.insertBefore(host, fallback);
+host.appendChild(fallback);
+const scanlines = frame.querySelector(".scanlines");
+if (scanlines) host.appendChild(scanlines);
 const scene = new THREE.Scene();
-const cabinRig = new THREE.Group(); scene.add(cabinRig);
-const cloudGeo=new THREE.DodecahedronGeometry(.7,0), cloudMat=new THREE.MeshStandardMaterial({color:0xdbeafe,flatShading:true}); const clouds=Array.from({length:12},(_,i)=>{const m=new THREE.Mesh(cloudGeo,cloudMat);m.position.set((i-6)*2,4+(i%3),-10-i*2);scene.add(m);return m;});
-scene.background = new THREE.Color(0x111827);
-const camera = new THREE.OrthographicCamera(-12, 12, 7, -7, 0.1, 100);
-camera.position.set(12, 12, 12); camera.lookAt(0, 0, 0);
+scene.background = new THREE.Color(0x071311);
+const camera = new THREE.OrthographicCamera(-12, 12, 7, -7, .1, 100);
+camera.position.set(13, 15, 15); camera.lookAt(0, 0, 0);
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.domElement.className = "cabin-3d";
-renderer.domElement.setAttribute("aria-label", "3D cabin view"); host.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xffe8c2, 0x24324a, 2));
-const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(5, 10, 6); scene.add(key);
-const warm = new THREE.PointLight(0xffa45b, 3, 18); warm.position.set(0, 4, 0); scene.add(warm);
-const mat = (color) => new THREE.MeshStandardMaterial({ color, roughness: .8, flatShading: true });
-const box = (x,y,z,c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(x,y,z), mat(c)); cabinRig.add(m); return m; };
-box(16,.35,8,0x4b5563).position.y=-.2;
-box(16,2,.35,0x6b7280).position.set(0,1,4); box(16,2,.35,0x6b7280).position.set(0,1,-4);
-for (let z=-2.8; z<=2.8; z+=1.4) { box(2,.8,.8,0x2563eb).position.set(-4,.45,z); box(2,.8,.8,0xd97706).position.set(4,.45,z); }
-const engine = new THREE.Group(); engine.position.set(0,.8,0); cabinRig.add(engine);
-for (const x of [-6,6]) { const e=new THREE.Mesh(new THREE.CylinderGeometry(1,1,2,8),mat(0x374151)); e.rotation.z=Math.PI/2; e.position.x=x; engine.add(e); }
-const bubble = document.createElement("canvas"); bubble.width=512; bubble.height=128; const bubbleCtx=bubble.getContext("2d"); const bubbleTex=new THREE.CanvasTexture(bubble); const bubbleSprite=new THREE.Sprite(new THREE.SpriteMaterial({map:bubbleTex,transparent:true})); bubbleSprite.scale.set(4,1,1); bubbleSprite.position.set(0,3,0); bubbleSprite.visible=false; cabinRig.add(bubbleSprite); let bubbleUntil=0; window.show3DBubble=(sender,text)=>{bubbleCtx.clearRect(0,0,512,128);bubbleCtx.fillStyle="rgba(255,255,255,.92)";bubbleCtx.roundRect(8,8,496,108,24);bubbleCtx.fill();bubbleCtx.fillStyle="#172033";bubbleCtx.font="28px sans-serif";bubbleCtx.fillText(`${String(sender).slice(0,8)}：${String(text).slice(0,14)}`,24,72);bubbleTex.needsUpdate=true;bubbleUntil=performance.now()+3000;bubbleSprite.visible=true;};
-const loader = new GLTFLoader(); const cache = new Map();
-const load = (url) => { if (!cache.has(url)) cache.set(url, new Promise((resolve,reject)=>{ const t=setTimeout(()=>reject(Error("timeout")),8000); loader.load(url,g=>{clearTimeout(t);resolve(g.scene)},undefined,e=>{clearTimeout(t);reject(e)}); })); return cache.get(url); };
-fetch("/static/assets/models/manifest.json").then(r=>r.json()).then(manifest=>Promise.all(manifest.models.map(async m=>{ try { const obj=await load(m.path); obj.scale.set(...m.scale); scene.add(obj); } catch (_) {} }))).catch(()=>{});
-function resize(){ const w=host.clientWidth, h=host.clientHeight; renderer.setSize(w,h,false); const a=w/h; camera.left=-10*a; camera.right=10*a; camera.top=6; camera.bottom=-6; camera.updateProjectionMatrix(); }
-addEventListener("resize",resize); resize();
-let turbulence = 0; window.update3DState = (st) => { const n = st?.crises?.length || 0; turbulence = Math.min(1, st?.stats?.turbulence ?? n * .28); };
-function animate(){ requestAnimationFrame(animate); engine.rotation.y += .002; clouds.forEach(c=>{c.position.z+=.12;if(c.position.z>10)c.position.z=-24;}); const t=performance.now()/180; cabinRig.rotation.z += ((Math.sin(t*2)*.025*turbulence)-cabinRig.rotation.z)*.12; cabinRig.rotation.x += ((Math.cos(t*1.7)*.018*turbulence)-cabinRig.rotation.x)*.12; cabinRig.position.y=Math.sin(t*2.4)*.08*turbulence; bubbleSprite.material.opacity=Math.max(0,Math.min(1,(bubbleUntil-performance.now())/500)); bubbleSprite.visible=bubbleUntil>performance.now(); renderer.render(scene,camera); } animate();
-
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.domElement.className = "cabin-3d"; renderer.domElement.setAttribute("aria-label", "3D cabin view"); host.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xaaffb4, 0x07100d, 2.1));
+const key = new THREE.DirectionalLight(0xc8ffd2, 2.6); key.position.set(5, 12, 8); scene.add(key);
+const redLight = new THREE.PointLight(0xff4d3d, 0, 12); redLight.position.set(0, 5, 0); scene.add(redLight);
+const greenMat = new THREE.MeshStandardMaterial({ color: 0x21483b, roughness: .8, metalness: .2 });
+const darkMat = new THREE.MeshStandardMaterial({ color: 0x10221d, roughness: .9 });
+const trimMat = new THREE.MeshStandardMaterial({ color: 0x7dff72, emissive: 0x183d1a, roughness: .65 });
+const fireMat = new THREE.MeshStandardMaterial({ color: 0xff573d, emissive: 0x7a160c, emissiveIntensity: 1.7 });
+const cabin = new THREE.Group(); scene.add(cabin);
+const box = (size, material, position, parent = cabin) => { const m = new THREE.Mesh(new THREE.BoxGeometry(...size), material); m.position.set(...position); parent.add(m); return m; };
+box([18,.25,10], darkMat, [0,-.3,0]); box([18,3,.25], greenMat, [0,1.2,-5]); box([18,3,.25], greenMat, [0,1.2,5]);
+for (let x=-7.5;x<=7.5;x+=3) { box([.08,1.5,3.1], trimMat, [x,1.35,-4.82]); box([.08,1.5,3.1], trimMat, [x,1.35,4.82]); }
+box([2.2,2.5,1.5], darkMat, [8,1,0]); box([.15,1.8,1.2], trimMat, [8.9,1.35,0]);
+const stationPos = { engine_top:[-5,0,-2.8], engine_bottom:[-5,0,2.8], cockpit:[6.1,0,0], cabin:[0,0,0] };
+const stationMeshes = new Map();
+function labelTexture(text, color="#91ff72", bg="rgba(4,16,12,.92)") { const c=document.createElement("canvas"); c.width=512;c.height=96;const x=c.getContext("2d");x.fillStyle=bg;x.fillRect(0,0,c.width,c.height);x.strokeStyle=color;x.strokeRect(2,2,c.width-4,c.height-4);x.fillStyle=color;x.font="bold 25px monospace";x.textAlign="center";x.fillText(text.slice(0,25),256,59);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t; }
+function sprite(text, scale=[2.4,.45,1], color="#91ff72") { const s=new THREE.Sprite(new THREE.SpriteMaterial({map:labelTexture(text,color),transparent:true,depthTest:false}));s.scale.set(...scale);return s; }
+for (const [id,pos] of Object.entries(stationPos)) { const g=new THREE.Group(); g.position.set(...pos); cabin.add(g); box([2.2,.55,1.5], id === "cockpit" ? trimMat : greenMat, [0,.15,0], g); box([1.55,.75,.85], darkMat, [0,.72,0], g); const sign=sprite(id === "engine_top" ? "ENGINE // TOP" : id === "engine_bottom" ? "ENGINE // LOW" : id.toUpperCase(), [2.5,.42,1]); sign.position.set(0,1.55,0);g.add(sign); stationMeshes.set(id,{group:g,sign,fire:null,bar:null}); }
+const playerMeshes = new Map();
+function makePlayer(p) { const g=new THREE.Group(); const body=new THREE.Mesh(new THREE.CapsuleGeometry(.32,.52,4,8),new THREE.MeshStandardMaterial({color:0x58d4ff,roughness:.65}));g.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.28,12,8),new THREE.MeshStandardMaterial({color:0xffd39b}));head.position.y=.7;g.add(head);const tag=sprite(String(p.name||"CREW").slice(0,14),[1.55,.3,1],p.is_ai?"#ff9b52":"#d5f4d2");tag.position.y=1.35;g.add(tag);cabin.add(g);return g; }
+function mapXY(x,y){return [((Number(x)||400)-400)/38,0,((Number(y)||220)-220)/30];}
+function syncStation(id, crisis) { const item=stationMeshes.get(id);if(!item)return;if(crisis&&!item.fire){item.fire=new THREE.Mesh(new THREE.ConeGeometry(.34,.85,7),fireMat);item.fire.position.set(0,1.65,0);item.fire.rotation.z=Math.PI;item.group.add(item.fire);item.bar=sprite("REPAIR 0%",[1.8,.3,1],"#ff695e");item.bar.position.set(0,2.15,0);item.group.add(item.bar)} if(!crisis&&item.fire){item.group.remove(item.fire);item.group.remove(item.bar);item.fire=null;item.bar=null} if(crisis&&item.bar){item.bar.material.map=labelTexture("REPAIR "+Math.round(crisis.progress||0)+"%",(crisis.progress||0)>65?"#91ff72":"#ff695e");item.bar.material.needsUpdate=true}}
+let currentState=null;let turbulence=0;window.update3DState=(st)=>{currentState=st;const active=new Map((st?.crises||[]).map(c=>[c.station,c]));Object.keys(stationPos).forEach(id=>syncStation(id,active.get(id)));const seen=new Set();(st?.players||[]).forEach(p=>{seen.add(p.id);let m=playerMeshes.get(p.id);if(!m){m=makePlayer(p);playerMeshes.set(p.id,m)}const [x,,z]=mapXY(p.x,p.y);m.position.set(x,.2,z);m.children[0].material.color.set(p.color|| (p.is_ai?0xff9b52:0x58d4ff));m.children[0].scale.y=p.interacting?1.2:1});for(const [id,m] of playerMeshes)if(!seen.has(id)){cabin.remove(m);playerMeshes.delete(id)}turbulence=Math.min(1,(st?.crises?.length||0)*.22)};
+function resize(){const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight),a=w/h;renderer.setSize(w,h,false);camera.left=-10*a;camera.right=10*a;camera.top=6;camera.bottom=-6;camera.updateProjectionMatrix()}addEventListener("resize",resize);resize();
+function animate(t){requestAnimationFrame(animate);const wobble=Math.sin(t/180)*.015*turbulence;cabin.rotation.z+=(wobble-cabin.rotation.z)*.08;cabin.rotation.x+=(Math.cos(t/230)*.012*turbulence-cabin.rotation.x)*.08;redLight.intensity=(currentState?.crises?.length||0)?1.8+Math.sin(t/90)*.7:0;for(const item of stationMeshes.values())if(item.fire)item.fire.rotation.y+=.08;renderer.render(scene,camera)}requestAnimationFrame(animate);
