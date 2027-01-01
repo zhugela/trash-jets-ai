@@ -259,3 +259,10 @@
 - **已完成检查**：`node --check` 两个已改 JS 文件、`git diff --check` 通过。浏览器实测未完成，不能声称本批通过。
 - **已实现但待复核**：stats 夹逼、critical/stable/recovering 三态、CRT 边缘/色偏、2D overlay、3D 灯光与滤镜。dev 额外移除 `stats.turbulence` 消费，改由危机数量与三项遥测严重度驱动摇摆，恢复额度后需 review 判断是否符合范围。
 - **恢复条件**：负责人清理 `C:\Users\Administrator\.orca-quota-guard\PAUSED.json` 后，从当前未提交工作树继续 `review→verify→PR`。不得在暂停文件存在期间新开任务或继续非 P0 工作。
+
+### 2027-01-01 遥测切片复审返工
+- **结果**：review FAIL，阻塞仅 1 项。`static/game.js` 的 `syncCabinTelemetry` 使用 `$(".canvas-wrap")`，而 `$` 只支持 `getElementById`，导致三态 class 与 CSS 遥测变量无法更新。
+- **返工评分/路由**：`9/10(范围2、契约0、逻辑2、验证2、风险1+同类漏测2)→L3→Codex 6.3 Astra xhigh→dev→review→verify→PR`。
+- **最小修复**：改用 `document.querySelector(".canvas-wrap")` 或等价的按 id 获取。不得扩大范围，不改协议、音效、头像、后端、测试或依赖。
+- **复审证据**：review session `dfe6b54c-16af-4610-9743-0a8fb1a7d868`，证据 `C:\Users\Administrator\orca\ego\trashjets-review-20270101\`。
+- **当前状态**：准备回流 `frontend/dev`，修复后重新 review，PASS 才进入 verify。
