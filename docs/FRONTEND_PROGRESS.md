@@ -267,3 +267,5 @@
 - **复审证据**：review session `dfe6b54c-16af-4610-9743-0a8fb1a7d868`，证据 `C:\Users\Administrator\orca\ego\trashjets-review-20270101\`。
 - **当前状态**：准备回流 `frontend/dev`，修复后重新 review，PASS 才进入 verify。
 - **dev 修复结果**：PASS。`static/game.js` 改为 `document.querySelector(".canvas-wrap")`，`node --check static/game.js` 与 `git diff --check` 通过。未提交、未推送，准备复审。
+- **复审结果**：PASS。session `96e0755a-1a37-48f1-b154-e9eec2ce31d6`。阻塞已清零，`.canvas-wrap` 三态 class 与 CSS 变量已真实写入。桌面 1280×900 三态、无横向溢出和 3D canvas 挂载通过。建议由 verify 补跑 390×844 与强制 CDN/3D fallback。
+- **复审证据**：`C:\Users\Administrator\AppData\Local\Temp\trash-jets-telemetry-review-20270101\desktop-results.json`。
