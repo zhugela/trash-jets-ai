@@ -277,3 +277,4 @@
 - **verify 证据**：session `9a2f8fb3-08e0-4422-909e-7f15a56adfc5`，`frontend-verify/evidence/telemetry-20270101/`。
 - **当前状态**：回流 `frontend/dev`，修复后重新 review，再 verify。
 - **dev 返工结果**：源码修复 PASS，`syncCabinTelemetry` 新增 `--telemetry-rating-risk` 写入，`node --check` 两个 JS 与 `git diff --check` 通过。浏览器三态更新后未重新采集，保留验证残余风险，未提交/推送。
+- **复审结果**：PASS。session `042e474b-a1b4-4e2c-8675-f5f0b518573e`。阻塞无，建议补 CSS 默认 `--telemetry-rating-risk: 0` 并补 critical/recovering 浏览器变异证据。代码范围和静态检查通过。
