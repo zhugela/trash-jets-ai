@@ -269,3 +269,10 @@
 - **dev 修复结果**：PASS。`static/game.js` 改为 `document.querySelector(".canvas-wrap")`，`node --check static/game.js` 与 `git diff --check` 通过。未提交、未推送，准备复审。
 - **复审结果**：PASS。session `96e0755a-1a37-48f1-b154-e9eec2ce31d6`。阻塞已清零，`.canvas-wrap` 三态 class 与 CSS 变量已真实写入。桌面 1280×900 三态、无横向溢出和 3D canvas 挂载通过。建议由 verify 补跑 390×844 与强制 CDN/3D fallback。
 - **复审证据**：`C:\Users\Administrator\AppData\Local\Temp\trash-jets-telemetry-review-20270101\desktop-results.json`。
+
+### 2027-01-01 遥测切片 verify 返工
+- **结果**：verify FAIL。静态检查通过，但阻塞为 `ratingRisk` 已计算却未写入 `--telemetry-rating-risk`，且本切片缺少新的 stable/critical/recovering 浏览器断言。
+- **返工评分/路由**：`10/10(范围2、契约0、逻辑2、验证2、风险1+同类漏测2+复审漏测2)→L3→Codex 6.3 Astra xhigh→dev→review→verify→PR`。
+- **最小修复**：在 `syncCabinTelemetry` 写入 `--telemetry-rating-risk`，补采三态浏览器证据。不得扩大范围，不改协议、音效、头像、后端、测试或依赖。
+- **verify 证据**：session `9a2f8fb3-08e0-4422-909e-7f15a56adfc5`，`frontend-verify/evidence/telemetry-20270101/`。
+- **当前状态**：回流 `frontend/dev`，修复后重新 review，再 verify。
