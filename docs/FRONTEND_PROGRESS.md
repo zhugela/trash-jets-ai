@@ -276,3 +276,4 @@
 - **最小修复**：在 `syncCabinTelemetry` 写入 `--telemetry-rating-risk`，补采三态浏览器证据。不得扩大范围，不改协议、音效、头像、后端、测试或依赖。
 - **verify 证据**：session `9a2f8fb3-08e0-4422-909e-7f15a56adfc5`，`frontend-verify/evidence/telemetry-20270101/`。
 - **当前状态**：回流 `frontend/dev`，修复后重新 review，再 verify。
+- **dev 返工结果**：源码修复 PASS，`syncCabinTelemetry` 新增 `--telemetry-rating-risk` 写入，`node --check` 两个 JS 与 `git diff --check` 通过。浏览器三态更新后未重新采集，保留验证残余风险，未提交/推送。
