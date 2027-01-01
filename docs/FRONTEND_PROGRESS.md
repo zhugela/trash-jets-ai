@@ -266,3 +266,4 @@
 - **最小修复**：改用 `document.querySelector(".canvas-wrap")` 或等价的按 id 获取。不得扩大范围，不改协议、音效、头像、后端、测试或依赖。
 - **复审证据**：review session `dfe6b54c-16af-4610-9743-0a8fb1a7d868`，证据 `C:\Users\Administrator\orca\ego\trashjets-review-20270101\`。
 - **当前状态**：准备回流 `frontend/dev`，修复后重新 review，PASS 才进入 verify。
+- **dev 修复结果**：PASS。`static/game.js` 改为 `document.querySelector(".canvas-wrap")`，`node --check static/game.js` 与 `git diff --check` 通过。未提交、未推送，准备复审。
